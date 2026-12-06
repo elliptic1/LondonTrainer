@@ -41,6 +41,7 @@ class App private constructor(context: Context) {
     val rep = parseRepertoire(context.assets.open("repertoire.json").bufferedReader().use { it.readText() })
     private val prefs = context.getSharedPreferences("trainer", Context.MODE_PRIVATE)
     val settings = Settings(prefs)
+    val analytics = Analytics(context)
 
     init {
         if (!prefs.getBoolean("migratedV1", false)) {

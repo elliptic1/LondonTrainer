@@ -21,4 +21,4 @@ MOVE PIECES YOUR WAY
 Pick a piece up and drop it on its square, or tap the piece and then the square.
 
 NO ACCOUNT, NO ADS, NO INTERNET NEEDED
-London Trainer runs entirely on your phone and collects no data.
+London Trainer works offline and needs no account. It sends only anonymous usage statistics, such as which screens you open and how lessons go, to help improve the app. No ads, no personal details.

@@ -68,7 +68,7 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
             )
             SectionTitle("ABOUT")
             Text(
-                "Black's replies come from real club games in the Lichess open database, and every position is checked with Stockfish. Works offline, with no account and no tracking. Chess pieces and sounds are original to London Trainer.",
+                "Black's replies come from real club games in the Lichess open database, and every position is checked with Stockfish. Works offline, with no account. Anonymous usage statistics, such as which screens are opened and how lessons go, are sent to Google Analytics for Firebase to help improve the app; no personal details, no ads. Chess pieces and sounds are original to London Trainer.",
                 color = Palette.Muted,
                 fontSize = 14.sp,
                 lineHeight = 19.sp,

@@ -1,0 +1,162 @@
+{
+  "project_info": {
+    "project_number": "599790673078",
+    "project_id": "tbse-play-apps",
+    "storage_bucket": "tbse-play-apps.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:9e952af212ed0f6ae4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.backrooms"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:50dc9606fe8423b4e4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.bouncybubbles"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:a6bddc5562dce50de4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.chaosballs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:f401f08021edcaece4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.invasion2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:7e7c9def46831282e4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.london"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:763a6234025988d9e4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.measurechristmaslights"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:e45fefd644d9fe87e4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.musictheory"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:599790673078:android:9f2d19705e072f80e4da17",
+        "android_client_info": {
+          "package_name": "com.tbse.threenews"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ChzPSFkr7av29ud2oMzn6trvyonnyVE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

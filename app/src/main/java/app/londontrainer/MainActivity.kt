@@ -84,11 +84,27 @@ private fun Root(app: App, today: Long) {
     val due = remember(app.memory.cards, today) { app.memory.dueIds(app.rep, today) }
 
     fun start(session: Session) {
-        screen = Screen.Drilling(Drill(app.rep, app.memory, session, app.settings.teach, today, app::play))
+        app.analytics.lessonStart(session)
+        var taught = 0
+        lateinit var drill: Drill
+        // The drill's sound cues double as its analytics hooks; a move copied from a teaching arrow isn't an answer.
+        drill = Drill(app.rep, app.memory, session, app.settings.teach, today, fx = { fx ->
+            app.play(fx)
+            when (fx) {
+                Fx.Right -> if (drill.learned == taught) app.analytics.quizAnswer(true, hinted = drill.hints > 0) else taught = drill.learned
+                Fx.Wrong -> app.analytics.quizAnswer(false)
+                Fx.Done -> app.analytics.finished(drill)
+                else -> {}
+            }
+        })
+        screen = Screen.Drilling(drill)
     }
     fun review() = start(Session.Review(due.take(ReviewSize)))
 
     BackHandler(screen != Screen.Home) { screen = Screen.Home }
+    LaunchedEffect(screen) {
+        app.analytics.screen(when (screen) { Screen.Home -> "Home"; Screen.Guide -> "Guide"; Screen.Settings -> "Settings"; is Screen.Drilling -> "Drill" })
+    }
 
     Crossfade(screen, animationSpec = tween(140), label = "screen") { shown ->
         when (shown) {
