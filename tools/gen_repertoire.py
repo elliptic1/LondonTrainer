@@ -209,7 +209,19 @@ def material(board):
 
 
 def gain(board, pv):
-    """Material White really nets from the main line, so a plain trade isn't called a win."""
+    """Material White really nets from the main line, so a plain trade isn't called a win.
+    Counted from before Black's last move if that was a capture: taking back isn't winning."""
+    after = board.copy(stack=False)
+    for m in pv[:6]:
+        after.push(m)
+    base = board
+    if black_captured(board):
+        base = board.copy(); base.pop()
+    return material(after) - material(base)
+
+
+def regain(board, pv):
+    """Material White gets back on the main line, counted from the board as it stands."""
     after = board.copy(stack=False)
     for m in pv[:6]:
         after.push(m)
@@ -248,6 +260,8 @@ def explain_engine(board, move, rejected, threat, pv):
         if won >= 1:
             prize = "a piece" if won >= 3 else "the exchange" if won == 2 else "a pawn"
             return f"{san} wins {prize}. Take what Black offers; the setup can wait a move.", "capture"
+        if black_captured(board) and regain(board, pv) >= 1:
+            return f"{san} first. You win back what Black just took over the next moves, instead of recapturing at once.", "capture"
         return f"{san} simplifies. Make the trade now rather than let Black choose when to, then return to the plan.", "capture"
     frm = move.from_square
     if board.is_attacked_by(chess.BLACK, frm) and attacked_by_cheaper(board, frm) is not None:
