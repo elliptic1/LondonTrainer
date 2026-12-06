@@ -17,7 +17,8 @@ LOCAL_FREQ = os.path.join(HERE, "freq.json")
 FREQ = json.load(open(LOCAL_FREQ) if os.path.exists(LOCAL_FREQ) else gzip.open(os.path.join(HERE, "frequencies.json.gz"), "rt"))
 
 TOLERANCE = 45    # cp a plan move may always trail the best move
-LOOSE = 100       # ...or trail by this much if White still stands near equality: staying in the London beats engine points
+LOOSE = 70        # ...or trail by this much if White still stands near equality: staying in the London beats
+                  # engine points. Kept well under a pawn: at 60k nodes a 70cp estimate can really be 100+.
 BLACK_TOL = 60    # how far from Black's best an engine reply may be
 TEST_TOL = 130    # same, for the thematic test moves
 WON = 500         # stop drilling: the point is the setup, not converting
@@ -82,6 +83,24 @@ def black_captured(board):
     before = board.copy()
     last = before.pop()
     return before.is_capture(last)
+
+
+def capture_run(board):
+    """The unbroken run of captures ending with the last move, newest first, as (color, square)."""
+    out = []
+    before = board.copy()
+    while before.move_stack:
+        move = before.pop()
+        if not before.is_capture(move):
+            break
+        out.append((before.turn, move.to_square))
+    return out
+
+
+def black_took(board, square):
+    """Black captured on `square` in the run of captures ending with Black's last move: taking there is a
+    recapture even with a trade in between (6...Bxd3 7.dxc5 Qxc5 8.cxd3)."""
+    return any(color == chess.BLACK and s == square for color, s in capture_run(board))
 
 
 # Moves that test a London. Offered whenever they're legal and not a blunder.
@@ -210,13 +229,23 @@ def material(board):
 
 def gain(board, pv):
     """Material White really nets from the main line, so a plain trade isn't called a win.
-    Counted from before Black's last move if that was a capture: taking back isn't winning."""
+    Counted from before Black's captures (taking back isn't winning), walking back through any White
+    capture that Black's next capture took back on the same square (that pair was a plain trade)."""
     after = board.copy(stack=False)
     for m in pv[:6]:
         after.push(m)
-    base = board
-    if black_captured(board):
-        base = board.copy(); base.pop()
+    base = board.copy()
+    while base.move_stack:
+        black = base.pop()
+        if not base.is_capture(black):
+            base.push(black)
+            break
+        if not base.move_stack:
+            break
+        white = base.pop()
+        if not (base.is_capture(white) and white.to_square == black.to_square):
+            base.push(white)
+            break
     return material(after) - material(base)
 
 
@@ -252,8 +281,7 @@ def explain_engine(board, move, rejected, threat, pv):
         return f"Castle {side[0]}. Your king leaves the center and {side[1]}. {end}", "castle"
     if board.is_check():
         return f"Your king is in check. {san} gets out of check before you continue developing.", "check"
-    last = board.peek() if board.move_stack else None
-    if board.is_capture(move) and last and last.to_square == move.to_square and black_captured(board):
+    if board.is_capture(move) and black_took(board, move.to_square):
         return f"Recapture with {san}. Take back first, then return to the plan.", "recapture"
     if board.is_capture(move):
         won = gain(board, pv)
@@ -266,7 +294,8 @@ def explain_engine(board, move, rejected, threat, pv):
     frm = move.from_square
     if board.is_attacked_by(chess.BLACK, frm) and attacked_by_cheaper(board, frm) is not None:
         return f"Your {piece_name(board, frm)} is under attack, so move it first with {san}. The plan resumes next move.", "escape"
-    rejected = {u: r for u, r in rejected.items() if u not in PLAN_PIECE or plan_ok(board, u)}
+    # Only real plan moves are called "the plan move"; other punished moves (a replaced old answer) aren't.
+    rejected = {u: r for u, r in rejected.items() if u in PLAN_PIECE and plan_ok(board, u)}
     for uci, (refute, _, _) in rejected.items():
         if refute:
             return f"The next plan move, {board.san(chess.Move.from_uci(uci))}, runs into ...{refute}. Play {san} first, then return to the plan.", "engine"

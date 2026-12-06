@@ -28,6 +28,18 @@ def setup_complete(b):
             and any(b.piece_at(s) == P("B") for s in chess.SquareSet(chess.BB_DARK_SQUARES)))
 
 
+def black_took(b, square):
+    """Black captured on `square` in the unbroken run of captures that ends with Black's last move."""
+    before = b.copy()
+    while before.move_stack:
+        m = before.pop()
+        if not before.is_capture(m):
+            return False
+        if before.turn == chess.BLACK and m.to_square == square:
+            return True
+    return False
+
+
 def check_text(i, b, n, move):
     """Every explanation must be true of its board."""
     w, t = n['w'], n['t']
@@ -41,8 +53,10 @@ def check_text(i, b, n, move):
         assert t not in ('plan', 'castle') or b.is_castling(move), ('castling text for a non-castling move', i)
     if 'setup is complete' in w:
         assert setup_complete(after), ('setup called complete but is not', i)
-    if w.startswith('Recapture') or 'traded on' in w:
-        assert last_capture and b.peek().to_square == move.to_square, ('recapture after a non-capture', i)
+    if w.startswith('Recapture'):
+        assert black_took(b, move.to_square), ('recapture of nothing', i)
+    if 'traded on' in w:
+        assert last_capture and b.peek().to_square == move.to_square, ('traded on a square Black did not just take on', i)
     if w.startswith('Support d4'):
         assert b.piece_at(chess.D4) == P('P'), ('supports a missing d4 pawn', i)
     if 'is hitting b2' in w:
@@ -68,6 +82,21 @@ def check_text(i, b, n, move):
         assert plan in PLAN_PIECE and b.piece_at(chess.parse_square(plan[:2])) == P(PLAN_PIECE[plan]), ('named plan move by a non-plan piece', i)
     if 'wins a piece' in w or 'wins the exchange' in w or 'wins a pawn' in w:
         assert b.is_capture(move), ('wins material without capturing', i)
+    check_way_in(i, b, n)
+
+
+def check_way_in(i, b, n):
+    """Claims about Black's last move, checked for every move order into the node (b is one of them)."""
+    if not b.move_stack:
+        return
+    w, to = n['w'], chess.parse_square(n['u'][2:4])
+    before = b.copy(); last = before.pop(); captured = before.is_capture(last)
+    if w.startswith('Recapture'):
+        assert black_took(b, to), ('recapture of nothing on some move order', i)
+    if 'traded on' in w:
+        assert captured and last.to_square == to, ('traded on d4 without a capture on some move order', i)
+    if 'win back what Black just took' in w:
+        assert captured, ('nothing to win back on some move order', i)
 
 
 for i, n in enumerate(nodes):
@@ -111,8 +140,22 @@ for i, n in enumerate(nodes):
         assert child > i and weight > 0, ('bad edge', i, child, weight)
         nxt = after.copy(); nxt.push(reply)
         if boards[child] is None: boards[child] = nxt
-        else: assert boards[child]._transposition_key() == nxt._transposition_key(), ('inconsistent transposition', child)
+        else:
+            assert boards[child]._transposition_key() == nxt._transposition_key(), ('inconsistent transposition', child)
+            check_way_in(child, nxt, nodes[child])
         odds[child] += odds[i] * weight / total
+# Moves the 2.1 chess audit found to lose more than a pawn must not come back, by any move order.
+by_position = collections.defaultdict(list)
+for i, b in enumerate(boards):
+    by_position[b.epd()].append(i)
+mistakes = json.loads((root / 'tools/known_mistakes.json').read_text())['mistakes']
+for m in mistakes:
+    b = chess.Board()
+    for u in m['path']:
+        b.push_uci(u)
+    for i in by_position.get(b.epd(), []):
+        assert nodes[i]['u'] != m['bad'], ('known mistake taught again', i, m['line'], m['bad_san'])
+        assert m['bad'] not in nodes[i].get('a', []), ('known mistake called playable', i, m['line'], m['bad_san'])
 for group in rep['groups']:
     i = 0
     for move in group['p']:
@@ -122,5 +165,5 @@ assert castle_odds > .9, castle_odds
 print(json.dumps({'positions': len(nodes), 'unique_positions': len({b.epd() for b in boards}),
                   'terminal_nodes': ends, 'castled_terminal_nodes': castles,
                   'weighted_castling_share': castle_odds, 'max_white_moves': max_white_moves,
-                  'end_reasons': dict(end_reasons), 'positions_with_multiple_answers': sum(len(v)>1 for v in answers.values()),
+                  'end_reasons': dict(end_reasons), 'known_mistakes_checked': len(mistakes), 'positions_with_multiple_answers': sum(len(v)>1 for v in answers.values()),
                   'explanations': dict(collections.Counter(n['t'] for n in nodes))}, indent=2))

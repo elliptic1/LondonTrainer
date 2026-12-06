@@ -40,11 +40,9 @@ def expected(board, node, pv):
         if why:
             return 'react', why
     move = chess.Move.from_uci(uci)
-    if (board.is_capture(move) and node['t'] == 'capture' and 'simplifies' in node['w']
-            and not (board.move_stack and gen.black_captured(board) and board.peek().to_square == move.to_square)):
+    keep = 'simplifies' in node['w'] or node['w'].startswith(node['s'] + ' first. You win back')
+    if board.is_capture(move) and node['t'] == 'capture' and keep and not gen.black_took(board, move.to_square):
         return node['t'], node['w']  # engine-line dependent wording, and no material claim: keep
-    if node['t'] == 'capture' and node['w'].startswith(node['s'] + ' first. You win back'):
-        return node['t'], node['w']
     why, tag = gen.explain_engine(board, move, node.get('r', {}), node.get('h'), pv)
     return tag, why
 

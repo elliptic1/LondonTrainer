@@ -10,23 +10,38 @@ class ChessTextTest {
     private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
     private val nodes get() = rep.nodes
 
-    private class Seen(val id: Int, val before: Position, val black: String?, val blackCaptured: Boolean)
+    /** A capture as (made by Black, target square). */
+    private class Take(val black: Boolean, val square: Int)
 
-    /** Every node once, with the position before White's move and Black's last move into it. */
+    /** `run`: the unbroken run of captures ending with Black's move into the node (empty if that move took nothing). */
+    private class Seen(val id: Int, val before: Position, val run: List<Take>)
+
+    private fun captures(p: Position, uci: String): Boolean {
+        val to = Position.sq(uci, 2)
+        return p.board[to] != '.' || (p.board[Position.sq(uci, 0)].lowercaseChar() == 'p' && to == p.epSquare)
+    }
+
+    /** The runs into each child of `v`, as (child, run). */
+    private fun waysOut(v: Seen): List<Pair<Int, List<Take>>> {
+        val uci = nodes[v.id].uci
+        val white = if (captures(v.before, uci)) v.run + Take(false, Position.sq(uci, 2)) else emptyList()
+        val after = v.before.play(uci)
+        return nodes[v.id].replies.map { r ->
+            r.next to (if (captures(after, r.uci)) white + Take(true, Position.sq(r.uci, 2)) else emptyList())
+        }
+    }
+
+    /** Every node once, with the position before White's move. */
     private val visits by lazy {
         val out = ArrayList<Seen>()
         val done = HashSet<Int>()
-        fun walk(id: Int, p: Position, black: String?, captured: Boolean) {
-            if (!done.add(id)) return
-            out += Seen(id, p, black, captured)
-            val after = p.play(nodes[id].uci)
-            for (r in nodes[id].replies) {
-                val to = Position.sq(r.uci, 2)
-                val enPassant = after.board[Position.sq(r.uci, 0)] == 'p' && to == after.epSquare
-                walk(r.next, after.play(r.uci), r.uci, after.board[to] != '.' || enPassant)
-            }
+        fun walk(v: Seen) {
+            if (!done.add(v.id)) return
+            out += v
+            val after = v.before.play(nodes[v.id].uci)
+            for ((r, way) in nodes[v.id].replies.zip(waysOut(v))) walk(Seen(r.next, after.play(r.uci), way.second))
         }
-        walk(0, Position.start(), null, false)
+        walk(Seen(0, Position.start(), emptyList()))
         out
     }
 
@@ -42,13 +57,18 @@ class ChessTextTest {
         assertTrue("plan text on a non-plan piece at ${bad.map { it.id }.take(10)}", bad.isEmpty())
     }
 
+    /** Checked on every move order into a node, not only the first one found. A recapture may come after an
+     *  in-between trade (6...Bxd3 7.dxc5 Qxc5 8.cxd3), but Black must have taken on that square in the run. */
     @Test fun recapturesFollowACapture() {
-        val bad = visits.filter { v ->
-            val w = nodes[v.id].why
-            (w.startsWith("Recapture") || "traded on" in w) &&
-                !(v.blackCaptured && v.black != null && v.black.substring(2, 4) == nodes[v.id].uci.substring(2, 4))
+        val bad = visits.flatMap(::waysOut).filter { (id, run) ->
+            val w = nodes[id].why
+            val to = Position.sq(nodes[id].uci, 2)
+            val last = run.lastOrNull()
+            (w.startsWith("Recapture") && run.none { it.black && it.square == to }) ||
+                ("traded on" in w && !(last != null && last.black && last.square == to)) ||
+                ("win back what Black just took" in w && last == null)
         }
-        assertTrue("recapture text after a non-capture at ${bad.map { it.id }.take(10)}", bad.isEmpty())
+        assertTrue("recapture text without a capture to take back at ${bad.map { it.first }.take(10)}", bad.isEmpty())
     }
 
     @Test fun supportingD4NeedsAPawnThere() {

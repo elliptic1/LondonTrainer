@@ -51,7 +51,8 @@ class GeneratorTest(unittest.TestCase):
         self.assertGreaterEqual(len(restricted[0].args[2]), 3)
 
     def test_practical_setup_tolerance_keeps_near_equal_moves_but_rejects_real_losses(self):
-        self.assertTrue(gen.sound(90, -40))
+        self.assertTrue(gen.sound(65, -40))
+        self.assertFalse(gen.sound(90, -40))
         self.assertFalse(gen.sound(140, -10))
         self.assertFalse(gen.sound(90, -100))
 
@@ -114,6 +115,31 @@ class ExplanationTruthTest(unittest.TestCase):
         why = dict(gen.reactive(b))['d1b3']
         self.assertIn('axb3', why)
         self.assertNotIn('axb6', why)
+
+    def test_taking_back_after_an_in_between_trade_is_a_recapture_not_a_win(self):
+        b = self.board('d4 d5 Bf4 Bf5 e3 a6 Nf3 c5 Nbd2 Qb6 Bd3 Bxd3 dxc5 Qxc5')
+        move = chess.Move.from_uci('c2d3')
+        pv = [move, chess.Move.from_uci('e7e6')]
+        self.assertEqual(0, gen.gain(b, pv))
+        why, tag = gen.explain_engine(b, move, {}, None, pv)
+        self.assertEqual(('recapture', 'Recapture with cxd3. Take back first, then return to the plan.'), (tag, why))
+
+    def test_material_won_counts_traded_pawns_once(self):
+        # 6.exd5 Nxd5 was a pawn for a pawn, so a line where 7.Nxf7 keeps the f7 pawn nets exactly one pawn.
+        b = self.board('d4 d5 Bf4 Bg4 Nf3 c5 Ne5 Bd7 e4 Nf6 exd5 Nxd5')
+        self.assertEqual(1, gen.gain(b, [chess.Move.from_uci('e5f7')]))
+        # Black's capture elsewhere doesn't undo White's earlier pawn grab: it is just owed back.
+        b = self.board('d4 d5 Bf4 Bg4 Nf3 Nc6 e3 e6 Bd3 Bxf3')
+        self.assertEqual(0, gen.gain(b, [chess.Move.from_uci('g2f3')]))
+
+    def test_a_punished_non_plan_move_is_not_called_the_plan_move(self):
+        # A replaced old answer (here 3.d5?) can be punished, but it was never "the next plan move".
+        b = self.board('d4 c5 c3 Nc6')
+        move = chess.Move.from_uci('g1f3')
+        why, _ = gen.explain_engine(b, move, {'d4d5': ['Ne5', 120, 'c6e5']}, None, [move])
+        self.assertNotIn('plan move, d5', why)
+        why, _ = gen.explain_engine(b, move, {'d4d5': ['Ne5', 120, 'c6e5'], 'c1f4': ['Qb6', 150, 'd8b6']}, None, [move])
+        self.assertIn('The next plan move, Bf4, runs into ...Qb6', why)
 
 
 if __name__ == '__main__': unittest.main()
