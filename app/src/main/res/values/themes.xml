@@ -4,7 +4,9 @@
     <style name="Theme.LondonTrainer" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/felt</item>
         <item name="android:windowSplashScreenBackground">@color/felt</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
+        <!-- Status bar color below Android 15 (from 15 on, the app draws behind transparent bars).
+             Deliberately not android:statusBarColor, which Android 15 deprecates. -->
+        <item name="android:colorPrimaryDark">@color/felt</item>
     </style>
     <color name="felt">#302E2B</color>
 </resources>

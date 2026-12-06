@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +63,7 @@ fun GuideScreen(rep: Repertoire, colors: BoardColors, onBack: () -> Unit) {
                     mark = null,
                     arrows = emptyList(),
                     colors = colors,
+                    interactive = false,
                     modifier = Modifier.widthIn(max = 340.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)),
                 )
             }
@@ -74,14 +77,16 @@ fun GuideScreen(rep: Repertoire, colors: BoardColors, onBack: () -> Unit) {
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
                             .background(if (i == step - 1) Palette.Green else if (i < step) Palette.GreenLip else Palette.Raised)
                             .clickable(role = Role.Button) { step = i + 1 }
+                            .semantics { selected = i == step - 1 }
                             .padding(12.dp, 9.dp),
                     )
                 }
             }
             Spacer(Modifier.height(10.dp))
-            move?.let { (uci, label) ->
+            // firstOrNull: a regenerated repertoire missing one plan explanation must not crash the guide.
+            move?.let { (uci, label) -> rep.nodes.firstOrNull { it.uci == uci && it.tag == "plan" }?.let { label to it.why } }?.let { (label, why) ->
                 Text(
-                    "$label: ${rep.nodes.first { it.uci == uci && it.tag == "plan" }.why}",
+                    "$label: $why",
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
                     modifier = Modifier.heightIn(min = 64.dp),

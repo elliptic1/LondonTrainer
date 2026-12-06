@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -118,6 +119,7 @@ fun Board(
     onTap: (Int) -> Unit = {},
     onPick: (Int) -> Boolean = { false },
     onDrop: (Int) -> Boolean = { false },
+    interactive: Boolean = true, // false: squares are only described to screen readers, never offered as buttons
 ) {
     val art = PieceArt.mapValues { ImageBitmap.imageResource(it.value) }
     val haptics = LocalHapticFeedback.current
@@ -155,8 +157,11 @@ fun Board(
     }
 
     val measurer = rememberTextMeasurer()
-    val labels = remember(measurer) {
-        val style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    // Coordinates are drawn in the squares' corners, so they keep their size when the system font
+    // grows (or they cover the pieces); screen readers get every square's name instead.
+    val fontScale = LocalDensity.current.fontScale
+    val labels = remember(measurer, fontScale) {
+        val style = TextStyle(fontSize = (10 / fontScale).sp, fontWeight = FontWeight.Bold)
         "abcdefgh".map { measurer.measure(it.toString(), style) } to "12345678".map { measurer.measure(it.toString(), style) }
     }
 
@@ -252,13 +257,23 @@ fun Board(
             drawPiece(art.getValue(position.board[dragFrom]), held, big)
         }
     }
-    SquaresForScreenReaders(position, selected, targets, tap, pick)
+    val moved = lastMove?.let { setOf(Position.sq(it, 0), Position.sq(it, 2)) }.orEmpty()
+    SquaresForScreenReaders(position, selected, targets, moved, setOf(hintFrom, hintTo), interactive, tap, pick)
     }
 }
 
 /** The board is one canvas to the eye, but a screen reader needs 64 squares to explore and tap. */
 @Composable
-private fun SquaresForScreenReaders(position: Position, selected: Int, targets: List<Int>, tap: (Int) -> Unit, pick: (Int) -> Boolean) {
+private fun SquaresForScreenReaders(
+    position: Position,
+    selected: Int,
+    targets: List<Int>,
+    moved: Set<Int>,
+    hinted: Set<Int>,
+    interactive: Boolean,
+    tap: (Int) -> Unit,
+    pick: (Int) -> Boolean,
+) {
     Column(Modifier.fillMaxSize()) {
         for (rank in 7 downTo 0) Row(Modifier.fillMaxWidth().weight(1f)) {
             for (file in 0..7) {
@@ -266,8 +281,14 @@ private fun SquaresForScreenReaders(position: Position, selected: Int, targets: 
                 Box(
                     Modifier.weight(1f).fillMaxSize().clearAndSetSemantics {
                         contentDescription = "${'a' + file}${rank + 1}, ${pieceName(position.board[s])}"
-                        if (s == selected) stateDescription = "selected" else if (s in targets) stateDescription = "can move here"
-                        onClick { if (s == selected || !pick(s)) tap(s); true }
+                        // Everything the eye gets from colour: selection, legal targets, the last move and hints.
+                        listOfNotNull(
+                            "selected".takeIf { s == selected },
+                            "can move here".takeIf { s in targets },
+                            "last move".takeIf { s in moved },
+                            "hint".takeIf { s in hinted },
+                        ).takeIf { it.isNotEmpty() }?.let { stateDescription = it.joinToString(", ") }
+                        if (interactive) onClick { if (s == selected || !pick(s)) tap(s); true }
                     },
                 )
             }

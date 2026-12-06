@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -142,6 +143,6 @@ fun ThinBar(share: Float, modifier: Modifier = Modifier) {
 fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(Palette.Panel).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconTap(R.drawable.ic_back, "Back", onClick = onBack)
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
     }
 }

@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +44,7 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                             .clickable(role = Role.RadioButton) { settings.update(board = i) }
-                            .semantics(mergeDescendants = true) { selected = on; contentDescription = "${theme.name} board" }
+                            .semantics(mergeDescendants = true) { selected = on }
                             .padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

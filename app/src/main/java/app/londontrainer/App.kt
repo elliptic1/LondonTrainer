@@ -29,7 +29,15 @@ class Settings(private val prefs: SharedPreferences) {
     }
 }
 
-class App(context: Context) {
+/** One per process: built once off the main thread, and its SoundPool is never duplicated by an activity restart. */
+class App private constructor(context: Context) {
+    companion object {
+        @Volatile private var instance: App? = null
+        fun get(context: Context): App = instance ?: synchronized(this) {
+            instance ?: App(context.applicationContext).also { instance = it }
+        }
+    }
+
     val rep = parseRepertoire(context.assets.open("repertoire.json").bufferedReader().use { it.readText() })
     private val prefs = context.getSharedPreferences("trainer", Context.MODE_PRIVATE)
     val settings = Settings(prefs)

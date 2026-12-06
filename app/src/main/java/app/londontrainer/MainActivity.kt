@@ -1,12 +1,10 @@
 package app.londontrainer
 
-import android.graphics.Color as AndroidColor
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -31,28 +31,36 @@ private sealed interface Screen {
     class Drilling(val drill: Drill) : Screen
 }
 
+/** Guide and Settings survive process death; a drill in progress returns home (its answers are already saved). */
+private val ScreenSaver = Saver<Screen, String>(
+    save = { if (it == Screen.Guide) "guide" else if (it == Screen.Settings) "settings" else "home" },
+    restore = { if (it == "guide") Screen.Guide else if (it == "settings") Screen.Settings else Screen.Home },
+)
+
 class MainActivity : ComponentActivity() {
     private val today = mutableLongStateOf(epochDay())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-        )
+        // No enableEdgeToEdge(): it calls the system-bar color APIs Android 15 deprecated. Targeting 35+,
+        // the system draws edge to edge by itself and every screen pads by WindowInsets.safeDrawing;
+        // older versions keep classic opaque bars (status bar color = colorPrimaryDark in the theme).
+        volumeControlStream = AudioManager.STREAM_MUSIC // volume keys set the move sounds, not the ringer
         setContent {
             val ctx = LocalContext.current
             val colors = darkColorScheme(
                 primary = Palette.Green,
                 background = Palette.Felt,
                 surface = Palette.Felt,
+                surfaceContainerHigh = Palette.Raised, // dialogs: the app's grey, not Material's default purple tint
+                onSurfaceVariant = Palette.Muted,
                 onBackground = Palette.Text,
                 onSurface = Palette.Text,
             )
             MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize()) {
                     val app by produceState<App?>(null) {
-                        value = withContext(Dispatchers.IO) { App(ctx.applicationContext) }
+                        value = withContext(Dispatchers.IO) { App.get(ctx) }
                     }
                     if (app == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -72,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Root(app: App, today: Long) {
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
     val due = remember(app.memory.cards, today) { app.memory.dueIds(app.rep, today) }
 
     fun start(session: Session) {
