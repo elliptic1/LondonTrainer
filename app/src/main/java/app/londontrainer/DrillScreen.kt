@@ -134,7 +134,7 @@ private fun summary(drill: Drill, due: Int): Feedback {
         drill.assisted -> Feedback("Some moves needed a hint or a different order. Review them to build confidence.", Tone.Warn, "Line finished")
         drill.mistakes == 0 -> Feedback("Every move from memory. ${drill.feedback.text}", Tone.Good, "Clean line")
         else -> Feedback("${drill.mistakes} mistake${if (drill.mistakes == 1) "" else "s"}. Those positions will come back.", Tone.Warn, "Line finished")
-    }
+    }.withRecap(drill.recap)
 }
 
 @Composable

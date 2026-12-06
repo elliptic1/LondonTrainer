@@ -52,6 +52,8 @@ fun HomeScreen(
     onLine: (Group?) -> Unit,
     onGuide: () -> Unit,
     onSettings: () -> Unit,
+    onProgress: () -> Unit = {},
+    onExplore: () -> Unit = {},
 ) {
     val ready = remember(memory.cards) { memory.readiness(rep) }
     val moves = remember(memory.cards) { memory.movesKnownFromStart(rep) }
@@ -76,6 +78,8 @@ fun HomeScreen(
             SectionTitle("PRACTICE BY OPENING")
             rep.groups.forEach { g -> GroupRow(g, memory.groupReadiness(rep, g.prefix, ready).toFloat()) { onLine(g) } }
             SectionTitle("LEARN")
+            LinkRow("Your progress", "What's sticking, what's coming up, and your weak spots", onProgress)
+            LinkRow("Explore lines", "Browse every line with explanations, then practice one", onExplore)
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.Panel)
                     .clickable(role = Role.Button, onClick = onGuide).padding(14.dp),

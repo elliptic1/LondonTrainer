@@ -15,9 +15,7 @@ sealed interface Session {
     class Line(override val title: String = "Play a line", val prefix: List<String> = emptyList()) : Session
 
     /** Straight to the positions that are due. */
-    class Review(val queue: List<Int>) : Session {
-        override val title = "Review"
-    }
+    class Review(val queue: List<Int>, override val title: String = "Review") : Session
 }
 
 enum class Phase { Yours, Black, Punish, Answered, Done }
@@ -86,6 +84,7 @@ class Drill(
     private val retried = HashSet<Int>()
     private val answered = HashSet<Int>()
     private val cards = queue.size
+    private val missedAt = LinkedHashMap<Int, Int>() // node id to move number, in the order they went wrong
     var cleared by mutableIntStateOf(0)
         private set
 
@@ -98,6 +97,9 @@ class Drill(
     /** Setup moves made so far, counting only the right piece (a rook from e1 to g1 isn't O-O). */
     val played get() = steps.filterIndexed { i, s -> i % 2 == 0 && PLAN_PIECE[s.ply.uci] == s.position.board[Position.sq(s.ply.uci, 2)] }.map { it.ply.uci }.toSet()
     val moving get() = phase == Phase.Yours
+
+    /** The right moves for every position missed this session, with why: shown once it's over. */
+    val recap get() = recap(rep, missedAt.map { it.value to it.key })
 
     init {
         if (session is Session.Review) nextCard() else enter(0)
@@ -127,6 +129,7 @@ class Drill(
     private fun miss() {
         if (slip != Grade.Missed) memory.grade(key, Grade.Missed, today)
         slip = Grade.Missed
+        missedAt.putIfAbsent(nodeId, steps.size / 2 + 1)
     }
 
     /** True if the piece stays where it was put, for now at least. */

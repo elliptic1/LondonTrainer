@@ -28,13 +28,15 @@ private sealed interface Screen {
     data object Home : Screen
     data object Guide : Screen
     data object Settings : Screen
+    data object Progress : Screen
+    data object Explore : Screen
     class Drilling(val drill: Drill) : Screen
 }
 
 /** Guide and Settings survive process death; a drill in progress returns home (its answers are already saved). */
 private val ScreenSaver = Saver<Screen, String>(
-    save = { if (it == Screen.Guide) "guide" else if (it == Screen.Settings) "settings" else "home" },
-    restore = { if (it == "guide") Screen.Guide else if (it == "settings") Screen.Settings else Screen.Home },
+    save = { when (it) { Screen.Guide -> "guide"; Screen.Settings -> "settings"; Screen.Progress -> "progress"; Screen.Explore -> "explore"; else -> "home" } },
+    restore = { when (it) { "guide" -> Screen.Guide; "settings" -> Screen.Settings; "progress" -> Screen.Progress; "explore" -> Screen.Explore; else -> Screen.Home } },
 )
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Reminders(applicationContext).reschedule()
         // No enableEdgeToEdge(): it calls the system-bar color APIs Android 15 deprecated. Targeting 35+,
         // the system draws edge to edge by itself and every screen pads by WindowInsets.safeDrawing;
         // older versions keep classic opaque bars (status bar color = colorPrimaryDark in the theme).
@@ -103,7 +106,7 @@ private fun Root(app: App, today: Long) {
 
     BackHandler(screen != Screen.Home) { screen = Screen.Home }
     LaunchedEffect(screen) {
-        app.analytics.screen(when (screen) { Screen.Home -> "Home"; Screen.Guide -> "Guide"; Screen.Settings -> "Settings"; is Screen.Drilling -> "Drill" })
+        app.analytics.screen(when (screen) { Screen.Home -> "Home"; Screen.Guide -> "Guide"; Screen.Settings -> "Settings"; Screen.Progress -> "Progress"; Screen.Explore -> "Explore"; is Screen.Drilling -> "Drill" })
     }
 
     Crossfade(screen, animationSpec = tween(140), label = "screen") { shown ->
@@ -114,7 +117,14 @@ private fun Root(app: App, today: Long) {
                 onLine = { start(it?.let { g -> Session.Line(g.name, g.prefix) } ?: Session.Line()) },
                 onGuide = { screen = Screen.Guide },
                 onSettings = { screen = Screen.Settings },
+                onProgress = { screen = Screen.Progress },
+                onExplore = { screen = Screen.Explore },
             )
+            Screen.Progress -> ProgressScreen(app.rep, app.memory, today, onDrill = { start(Session.Review(it, "Weak spots")) }) { screen = Screen.Home }
+            Screen.Explore -> ExplorerScreen(
+                app.rep, app.memory, today, BoardThemes[app.settings.board],
+                onPractice = { start(Session.Line(practiceTitle(app.rep, it), it)) },
+            ) { screen = Screen.Home }
             Screen.Guide -> GuideScreen(app.rep, BoardThemes[app.settings.board]) { screen = Screen.Home }
             Screen.Settings -> SettingsScreen(app.settings, app.memory) { screen = Screen.Home }
             is Screen.Drilling -> DrillScreen(

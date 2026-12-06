@@ -35,6 +35,8 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             SectionTitle("TRAINING")
             Toggle("Teach new positions", "Show the move with an arrow the first time you meet a position.", settings.teach) { settings.update(teach = it) }
+            SectionTitle("REMINDER")
+            ReminderSettings()
             SectionTitle("SOUND")
             Toggle("Sound effects", "Piece sounds, and a chime when you finish.", settings.sound) { settings.update(sound = it) }
             SectionTitle("BOARD")
@@ -98,7 +100,7 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Toggle(title: String, detail: String, on: Boolean, set: (Boolean) -> Unit) {
+fun Toggle(title: String, detail: String, on: Boolean, set: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(value = on, role = Role.Switch, onValueChange = set).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
