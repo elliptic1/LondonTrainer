@@ -110,6 +110,10 @@ class TrainerTest {
         rep.groups.forEach { assertTrue(it.name, rep.entry(it.prefix) > 0) }
     }
 
+    /** The guide explains each setup move with the repertoire's own words. */
+    @Test fun everySetupMoveHasAnExplanationForTheGuide() =
+        PLAN.forEach { (uci, label) -> assertTrue(label, rep.nodes.any { it.uci == uci && it.tag == "plan" && it.why.isNotBlank() }) }
+
     /** The product promise: lines end with the setup done, not cut off mid-plan. */
     @Test fun nearlyEveryLineFinishesTheSetup() {
         val odds = DoubleArray(nodes.size).also { it[0] = 1.0 }

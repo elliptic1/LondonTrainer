@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -113,7 +114,7 @@ fun PrimaryButton(label: String, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp).background(Palette.GreenLip, shape))
         Box(
-            Modifier.fillMaxWidth().offset(y = sink).height(52.dp).background(Palette.Green, shape),
+            Modifier.fillMaxWidth().offset { IntOffset(0, sink.roundToPx()) }.height(52.dp).background(Palette.Green, shape),
             contentAlignment = Alignment.Center,
         ) {
             Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold)
