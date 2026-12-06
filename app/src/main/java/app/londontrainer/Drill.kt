@@ -95,7 +95,8 @@ class Drill(
     val reviewable get() = phase == Phase.Done && session is Session.Line
     val shown get() = if (!reviewable || cursor == steps.size) position else if (cursor == 0) Position.start() else steps[cursor - 1].position
     val shownLast get() = if (!reviewable || cursor == steps.size) last else steps.getOrNull(cursor - 1)?.ply?.uci
-    val played get() = steps.filterIndexed { i, _ -> i % 2 == 0 }.map { it.ply.uci }.toSet()
+    /** Setup moves made so far, counting only the right piece (a rook from e1 to g1 isn't O-O). */
+    val played get() = steps.filterIndexed { i, s -> i % 2 == 0 && PLAN_PIECE[s.ply.uci] == s.position.board[Position.sq(s.ply.uci, 2)] }.map { it.ply.uci }.toSet()
     val moving get() = phase == Phase.Yours
 
     init {
@@ -136,7 +137,7 @@ class Drill(
             mark = Mark(to, Tone.Warn) // the arrow and its explanation are still up: no need to replace them
             return false
         }
-        return when (val result = judge(node, uci)) {
+        return when (val result = judge(node, uci, position.board[Position.sq(uci, 0)])) {
             Attempt.Correct -> {
                 correct()
                 true

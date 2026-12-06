@@ -142,17 +142,20 @@ sealed interface Attempt {
     data class Wrong(val text: String, val punish: String? = null) : Attempt
 }
 
-fun judge(node: Node, move: String): Attempt {
+/** `piece` is the moving piece (e.g. 'Q'); a queen on c1 going to f4 is not the plan's Bf4. Null skips that check. */
+fun judge(node: Node, move: String, piece: Char? = null): Attempt {
     if (move == node.uci) return Attempt.Correct
+    val planPiece = piece == null || PLAN_PIECE[move] == piece
     node.rejected[move]?.let { r ->
         val pawns = "%.1f".format(r.loss / 100.0)
+        val lead = if (planPiece) "Normally the plan, but not now" else "Not here"
         return Attempt.Wrong(
-            if (r.san != null) "Normally the plan, but not now: Black answers ...${r.san} costing about $pawns pawns compared with the right move."
-            else "Normally the plan, but not now: it costs about $pawns pawns.",
+            if (r.san != null) "$lead: Black answers ...${r.san} costing about $pawns pawns compared with the right move."
+            else "$lead: it costs about $pawns pawns.",
             r.uci,
         )
     }
-    PLAN.firstOrNull { it.first == move }?.let { (_, label) ->
+    PLAN.firstOrNull { it.first == move && planPiece }?.let { (_, label) ->
         return Attempt.Close(
             when {
                 move == "e2e3" && node.uci == "c1f4" -> "e3 is part of the setup, but it would shut your bishop in. Get Bf4 out first."
@@ -166,6 +169,9 @@ fun judge(node: Node, move: String): Attempt {
 }
 
 val PLAN = listOf("d2d4" to "d4", "c1f4" to "Bf4", "e2e3" to "e3", "g1f3" to "Nf3", "c2c3" to "c3", "b1d2" to "Nbd2", "f1d3" to "Bd3", "e1g1" to "O-O")
+
+/** The piece each setup move is made with, as it appears on the board. */
+val PLAN_PIECE = mapOf("d2d4" to 'P', "c1f4" to 'B', "e2e3" to 'P', "g1f3" to 'N', "c2c3" to 'P', "b1d2" to 'N', "f1d3" to 'B', "e1g1" to 'K', "e1c1" to 'K')
 
 /** A gap anywhere on a path makes that whole line unready. */
 fun lineReadiness(nodes: List<Node>, known: (Int) -> Boolean): DoubleArray {
