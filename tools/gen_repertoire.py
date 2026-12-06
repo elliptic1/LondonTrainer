@@ -41,6 +41,49 @@ PLAN_WHY = {
     "e1g1": "King safe, rook on f1. The setup is complete.",
 }
 
+# The piece each plan move is made with: a queen on c1 going to f4 is not the plan's Bf4.
+PLAN_PIECE = {"d2d4": "P", "c1f4": "B", "e2e3": "P", "g1f3": "N", "c2c3": "P", "b1d2": "N", "f1d3": "B", "e1g1": "K"}
+
+
+def plan_ok(board, uci):
+    """A plan move that's legal *and* made by the plan's piece (O-O must really be castling)."""
+    m = chess.Move.from_uci(uci)
+    piece = board.piece_at(m.from_square)
+    return (m in board.legal_moves and piece is not None and piece.symbol() == PLAN_PIECE[uci]
+            and (uci != "e1g1" or board.is_castling(m)))
+
+
+def setup_complete(board):
+    """d4, e3, c3, Nf3, Nd2, Bd3 all in place and the dark-squared bishop still on the board."""
+    want = {chess.D4: "P", chess.E3: "P", chess.C3: "P", chess.F3: "N", chess.D2: "N", chess.D3: "B"}
+    return (all(board.piece_at(s) is not None and board.piece_at(s).symbol() == p for s, p in want.items())
+            and any(board.piece_at(s) == chess.Piece(chess.BISHOP, chess.WHITE) for s in chess.SquareSet(chess.BB_DARK_SQUARES)))
+
+
+def plan_why(board, uci):
+    """PLAN_WHY, made true for this board: no "support d4" without a d4 pawn, no "setup is complete" unless it is."""
+    d4_pawn = board.piece_at(chess.D4) == chess.Piece(chess.PAWN, chess.WHITE)
+    if uci == "e2e3" and not d4_pawn:
+        return "e3 is part of the setup: it controls d4 and f4 and opens a path for your light-squared bishop."
+    if uci == "c2c3" and not d4_pawn:
+        return "c3 is part of the setup: it controls d4 and b4, keeping Black's pieces off those squares."
+    if uci == "e1g1":
+        after = board.copy(stack=False)
+        after.push_uci(uci)
+        if not setup_complete(after):
+            return "King safe, rook on f1. Castling is the goal of the setup, so this line ends here."
+    return PLAN_WHY[uci]
+
+
+def black_captured(board):
+    """True if Black's last move was a capture."""
+    if not board.move_stack:
+        return False
+    before = board.copy()
+    last = before.pop()
+    return before.is_capture(last)
+
+
 # Moves that test a London. Offered whenever they're legal and not a blunder.
 TEST_MOVES = {"d8b6": "Qb6", "f6h5": "Nh5", "c7c5": "c5", "c6c5": "c5", "e7e5": "e5", "e6e5": "e5",
               "f8d6": "Bd6", "f6e4": "Ne4", "c8f5": "Bf5", "c8g4": "Bg4", "c5d4": "cxd4"}
@@ -136,20 +179,28 @@ def reactive(board):
     if bishop_on_f4 and board.attackers(chess.BLACK, chess.F4):
         attacker = piece_name(board, next(iter(board.attackers(chess.BLACK, chess.F4))))
         out.append(("f4g3", f"Black's {attacker} is after your bishop. Step back to g3: it stays on the same diagonal and stays your best piece."))
-    if last and last.to_square == chess.D4 and board.piece_at(chess.D4).color == chess.BLACK:
+    if last and last.to_square == chess.D4 and board.piece_at(chess.D4).color == chess.BLACK and black_captured(board):
         why = "Black traded on d4. Recapture with a pawn so you keep a pawn in the center."
         out += [("e3d4", why), ("c3d4", why)]
     if board.piece_at(chess.C5) == chess.Piece.from_symbol("p") and board.piece_at(chess.C2) == chess.Piece.from_symbol("P") and board.piece_at(chess.E2):
         out.append(("c2c3", "Black is hitting d4 early, so brace it now with c3. Then continue developing behind your pawn center."))
     if board.piece_at(chess.G3) == chess.Piece.from_symbol("B") and board.piece_at(chess.H5) == chess.Piece.from_symbol("p"):
         out.append(("h2h3", "Black's h-pawn wants to kick or trap your bishop. h3 keeps a retreat open on h2."))
-    if last and last.uci() == "d8b6" and not board.is_attacked_by(chess.WHITE, chess.B2):
+    if (last and last.uci() == "d8b6" and chess.B2 in board.attacks(chess.B6)
+            and board.piece_at(chess.B2) == chess.Piece(chess.PAWN, chess.WHITE) and not board.is_attacked_by(chess.WHITE, chess.B2)):
         why = "Black's queen is hitting b2, which your bishop stopped guarding when it left c1. "
-        out += [("d1b3", why + "Qb3 guards it and offers a queen trade: if Black takes, axb3 doubles your b-pawns but gives your rook a half-open a-file. If you take on b6 instead, axb6 doubles Black's b-pawns."),
+        trade = "Qb3 guards it and offers a queen trade"
+        if board.piece_at(chess.A2) == chess.Piece(chess.PAWN, chess.WHITE):
+            trade += ": if Black takes, axb3 doubles your b-pawns but gives your rook a half-open a-file"
+        if board.piece_at(chess.A7) == chess.Piece(chess.PAWN, chess.BLACK):
+            trade += ". If you take on b6 instead, axb6 doubles Black's b-pawns"
+        out += [("d1b3", why + trade + "."),
                 ("d1c1", why + "Qc1 defends quietly and keeps your queen on the board."),
                 ("b2b3", why + "b3 removes the target altogether."),
                 ("b1c3", why + "Nc3 leaves b2 as bait: if the queen grabs it, Rb1 or Nb5 starts chasing her.")]
-    return [(u, w) for u, w in out if chess.Move.from_uci(u) in board.legal_moves]
+    pieces = {"f4g3": "B", "e3d4": "P", "c3d4": "P", "c2c3": "P", "h2h3": "P", "d1b3": "Q", "d1c1": "Q", "b2b3": "P", "b1c3": "N"}
+    return [(u, w) for u, w in out if chess.Move.from_uci(u) in board.legal_moves
+            and board.piece_at(chess.parse_square(u[:2])).symbol() == pieces[u]]
 
 
 def material(board):
@@ -182,11 +233,15 @@ def explain_engine(board, move, rejected, threat, pv):
     """Why White left the plan, from what the move actually does."""
     san = board.san(move)
     if board.is_castling(move):
-        return "Castle queenside: king on c1, rook on d1. Your king leaves the center and your rook joins the game. The setup is complete.", "castle"
+        after = board.copy(stack=False)
+        after.push(move)
+        side = ("queenside: king on c1, rook on d1", "your rook joins the game") if board.is_queenside_castling(move) else ("kingside: king on g1, rook on f1", "your rook joins the game")
+        end = "The setup is complete." if setup_complete(after) else "This line ends here."
+        return f"Castle {side[0]}. Your king leaves the center and {side[1]}. {end}", "castle"
     if board.is_check():
         return f"Your king is in check. {san} gets out of check before you continue developing.", "check"
     last = board.peek() if board.move_stack else None
-    if board.is_capture(move) and last and last.to_square == move.to_square:
+    if board.is_capture(move) and last and last.to_square == move.to_square and black_captured(board):
         return f"Recapture with {san}. Take back first, then return to the plan.", "recapture"
     if board.is_capture(move):
         won = gain(board, pv)
@@ -197,6 +252,7 @@ def explain_engine(board, move, rejected, threat, pv):
     frm = move.from_square
     if board.is_attacked_by(chess.BLACK, frm) and attacked_by_cheaper(board, frm) is not None:
         return f"Your {piece_name(board, frm)} is under attack, so move it first with {san}. The plan resumes next move.", "escape"
+    rejected = {u: r for u, r in rejected.items() if u not in PLAN_PIECE or plan_ok(board, u)}
     for uci, (refute, _, _) in rejected.items():
         if refute:
             return f"The next plan move, {board.san(chess.Move.from_uci(uci))}, runs into ...{refute}. Play {san} first, then return to the plan.", "engine"
@@ -236,7 +292,7 @@ def choose_white(board, sf):
     threat = sf.threat(board, best_cp)
 
     reactions = reactive(board)
-    candidates = {chess.Move.from_uci(u) for u in PLAN if chess.Move.from_uci(u) in board.legal_moves}
+    candidates = {chess.Move.from_uci(u) for u in PLAN if plan_ok(board, u)}
     candidates.update(chess.Move.from_uci(u) for u, _ in reactions)
     scored = {m: (cp, pv) for m, cp, pv in lines}
 
@@ -253,7 +309,7 @@ def choose_white(board, sf):
             # A reactive answer must explain why blindly continuing any legal setup move fails.
             for plan in PLAN:
                 candidate = chess.Move.from_uci(plan)
-                if candidate not in board.legal_moves:
+                if not plan_ok(board, plan):
                     continue
                 score_cp, pv = score(candidate)
                 if sound(best_cp - score_cp, score_cp):
@@ -266,11 +322,11 @@ def choose_white(board, sf):
 
     for uci in PLAN:
         m = chess.Move.from_uci(uci)
-        if m not in board.legal_moves:
+        if not plan_ok(board, uci):
             continue
         cp, pv = score(m)
         if sound(best_cp - cp, cp):
-            return m, "plan", PLAN_WHY[uci], lines, rejected, threat
+            return m, "plan", plan_why(board, uci), lines, rejected, threat
         refute = refute_uci = None
         if len(pv) > 1:
             after = board.copy(); after.push(m)
@@ -386,7 +442,7 @@ def build(sf, args):
         after = board.copy()
         after.push(move)
         white_moves += 1
-        castled = any(m.uci() in ("e1g1", "e1c1") for m in after.move_stack)
+        castled = board.is_castling(move)  # a rook going e1-g1 is not castling; earlier castling already ended the line
         over = after.is_game_over() or white_moves >= MAX_WHITE_MOVES or castled
         black_lines = None
         if not over:

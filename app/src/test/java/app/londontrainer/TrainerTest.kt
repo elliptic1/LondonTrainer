@@ -119,7 +119,7 @@ class TrainerTest {
             val total = n.replies.sumOf { it.weight }
             if (total == 0) {
                 ended += odds[i]
-                if (n.uci == "e1g1" || n.uci == "e1c1") castled += odds[i]
+                if ((n.uci == "e1g1" || n.uci == "e1c1") && rep.positionAt(i).board[4] == 'K') castled += odds[i] // a rook from e1 is not castling
             }
             for (r in n.replies) odds[r.next] += odds[i] * r.weight / total
         }

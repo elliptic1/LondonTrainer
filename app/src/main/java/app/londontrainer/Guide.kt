@@ -18,13 +18,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val Tests = listOf(
-    Triple("...Bd6", "Bg3", "Black offers to trade your best bishop. Step back to g3. If ...Bxg3, hxg3 gives your rook a half-open h-file for your rook and keeps your kingside solid."),
+    Triple("...Bd6", "Bg3", "Black offers to trade your best bishop. Step back to g3. If ...Bxg3, hxg3 gives your rook a half-open h-file and keeps your kingside solid."),
     Triple("...c5", "c3", "Black hits d4. c3 backs up your center; check for tactical threats before deciding whether to exchange pawns."),
     Triple("...Qb6", "Qb3 or Qc1", "The queen eyes b2, which your bishop stopped guarding when it left c1. Qb3 offers a trade; Qc1 guards it quietly."),
     Triple("...Nh5", "Bg3", "The knight chases your bishop, so step aside. If ...Nxg3, hxg3 gives your rook a half-open h-file."),
     Triple("...cxd4", "exd4", "Take back with the e-pawn. You keep a pawn in the center, and your bishop stays outside the chain."),
     Triple("...e5", "Check the center", "Black challenges d4 and opens lines. Look for a safe dxe5 capture, and check what Black would take in return before continuing the setup."),
-    Triple("...Bf5", "Keep to the plan", "Black copies your bishop. Finish developing; Bd3 will challenge it."),
+    Triple("...Bf5", "Watch d3", "Black copies your bishop. Bd3 challenges it only while your queen still guards d3. Once c3 and Nbd2 are in, ...Bxd3 just wins the bishop, so develop it to e2 instead."),
     Triple("...Ne4", "Nbd2 or Bd3", "The knight jumps into the center. Don't panic: your next developing moves challenge it."),
 )
 
