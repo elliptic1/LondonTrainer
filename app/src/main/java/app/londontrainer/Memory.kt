@@ -89,15 +89,15 @@ class Memory(
     fun readiness(rep: Repertoire) = lineReadiness(rep.nodes) { (cards[rep.keys[it]]?.box ?: 0) >= 1 }
 
     fun groupReadiness(rep: Repertoire, prefix: List<String>, ready: DoubleArray = readiness(rep)): Double {
-        var id = 0
+        var id = rep.start
         for (move in prefix) {
-            if ((cards[rep.keys[id]]?.box ?: 0) < 1) return 0.0
-            id = rep.nodes[id].replies.first { it.uci == move }.next
+            if (id != Repertoire.Before && (cards[rep.keys[id]]?.box ?: 0) < 1) return 0.0
+            id = rep.repliesAt(id).first { it.uci == move }.next
         }
-        return ready[id]
+        return if (id == Repertoire.Before) rep.overall(ready) else ready[id]
     }
 
-    fun movesKnownFromStart(rep: Repertoire) = movesKnown(rep.nodes) { (cards[rep.keys[it]]?.box ?: 0) >= 1 }[0]
+    fun movesKnownFromStart(rep: Repertoire) = rep.overall(movesKnown(rep.nodes) { (cards[rep.keys[it]]?.box ?: 0) >= 1 })
 
     fun serialize() = cards.entries.joinToString(",") { (k, c) -> "$k:${c.box}:${c.due}:${c.lapses}" }
 }

@@ -58,12 +58,12 @@ class TrainerTest {
     }
 
     @Test fun legacyKeysUseTheSameStableFormat() {
-        val keys = org.json.JSONArray(File("src/main/assets/legacy-positions.json").readText())
+        val keys = org.json.JSONArray(File("src/main/assets/openings/london/legacy-positions.json").readText())
         assertEquals(2551, keys.length())
         assertEquals(Position.start().key(), keys.getString(0))
     }
 
-    private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
     private val nodes get() = rep.nodes
 
     /** Every move in the graph is legal, from every path, and every line ends after real moves. */

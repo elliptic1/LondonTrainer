@@ -1,0 +1,102 @@
+{
+  "width": [
+    1
+  ],
+  "max_moves": 6,
+  "book": [
+    {
+      "after": [],
+      "replies": [
+        [
+          "d2d4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "g8f6"
+      ],
+      "replies": [
+        [
+          "c2c4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "g8f6",
+        "c2c4",
+        "g7g6"
+      ],
+      "replies": [
+        [
+          "b1c3",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "g8f6",
+        "c2c4",
+        "g7g6",
+        "b1c3",
+        "f8g7"
+      ],
+      "replies": [
+        [
+          "e2e4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "g8f6",
+        "c2c4",
+        "g7g6",
+        "b1c3",
+        "f8g7",
+        "e2e4",
+        "d7d6"
+      ],
+      "replies": [
+        [
+          "g1f3",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "g8f6",
+        "c2c4",
+        "g7g6",
+        "b1c3",
+        "f8g7",
+        "e2e4",
+        "d7d6",
+        "g1f3",
+        "e8g8"
+      ],
+      "replies": [
+        [
+          "f1e2",
+          1
+        ]
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Classical Variation line. Weights select training moves."
+  },
+  "stop_at_castle": false
+}

@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
+fun SettingsScreen(settings: Settings, course: Course, onBack: () -> Unit) {
+    val name = course.opening.short
     val links = LocalUriHandler.current
     var confirming by remember { mutableStateOf(false) }
     Page {
@@ -35,8 +36,8 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             SectionTitle("TRAINING")
             Toggle("Teach new positions", "Show the move with an arrow the first time you meet a position.", settings.teach) { settings.update(teach = it) }
-            SectionTitle("REMINDER")
-            ReminderSettings()
+            SectionTitle("${name.uppercase()} REMINDER")
+            ReminderSettings(course.opening)
             SectionTitle("SOUND")
             Toggle("Sound effects", "Piece sounds, and a chime when you finish.", settings.sound) { settings.update(sound = it) }
             SectionTitle("BOARD")
@@ -61,7 +62,7 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
             }
             SectionTitle("PROGRESS")
             Text(
-                "Reset progress",
+                "Reset $name progress",
                 color = Palette.Bad,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -70,7 +71,7 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
             )
             SectionTitle("ABOUT")
             Text(
-                "Black's replies come from real club games in the Lichess open database, and every position is checked with Stockfish. Works offline, with no account. Anonymous usage statistics, such as which screens are opened and how lessons go, are sent to Google Analytics for Firebase to help improve the app; no personal details, no ads. Chess pieces and sounds are original to London Trainer.",
+                "Training uses curated lines, club-game data from the Lichess open database, and Stockfish analysis. Works offline, with no account or ads. Anonymous usage statistics, such as the opening you study and how lessons go, are sent to Google Analytics for Firebase to help improve the app. Chess pieces and sounds are original to London Trainer.",
                 color = Palette.Muted,
                 fontSize = 14.sp,
                 lineHeight = 19.sp,
@@ -89,10 +90,10 @@ fun SettingsScreen(settings: Settings, memory: Memory, onBack: () -> Unit) {
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Reset all progress?") },
-            text = { Text("This clears every position you've learned, your streak, and your stats. It can't be undone.") },
+            title = { Text("Reset your $name progress?") },
+            text = { Text("This clears every $name position you've learned, along with its streak and stats. Other openings keep their progress. It can't be undone.") },
             confirmButton = {
-                TextButton(onClick = { memory.reset(); confirming = false }) { Text("Reset", color = Palette.Bad) }
+                TextButton(onClick = { course.memory.reset(); confirming = false }) { Text("Reset", color = Palette.Bad) }
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
         )

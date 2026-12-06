@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "caro-kann",
+  "name": "Caro-Kann",
+  "short": "Caro-Kann",
+  "side": "black",
+  "complete": false,
+  "accent": "#BC9B52",
+  "summary": "Support ...d5 with ...c6 and develop the light-squared bishop early.",
+  "tree": "repertoire.json",
+  "plan": [
+    {
+      "uci": "c7c6",
+      "label": "c6",
+      "piece": "P",
+      "why": "Prepare ...d5 with the c-pawn supporting d5."
+    },
+    {
+      "uci": "d7d5",
+      "label": "d5",
+      "piece": "P",
+      "why": "Challenge White’s e4 pawn with your d-pawn."
+    },
+    {
+      "uci": "d5e4",
+      "label": "dxe4",
+      "piece": "P",
+      "why": "Exchange on e4 and draw White’s knight toward the center."
+    },
+    {
+      "uci": "c8f5",
+      "label": "Bf5",
+      "piece": "B",
+      "why": "Develop your light-squared bishop outside the pawn chain and attack the knight on e4."
+    },
+    {
+      "uci": "f5g6",
+      "label": "Bg6",
+      "piece": "B",
+      "why": "Retreat along the diagonal so the knight on g3 cannot take your bishop."
+    }
+  ],
+  "guide": {
+    "setup": "Exchange on e4 and bring the light-squared bishop out before playing ...e6.",
+    "line": [
+      "e2e4",
+      "c7c6",
+      "d2d4",
+      "d7d5",
+      "b1c3",
+      "d5e4",
+      "c3e4",
+      "c8f5",
+      "e4g3",
+      "f5g6"
+    ],
+    "ideas": [
+      {
+        "title": "Watch for h4–h5",
+        "text": "White can use the h-pawn to chase your bishop. ...h6 can make h7 available as a retreat in suitable positions."
+      }
+    ]
+  }
+}

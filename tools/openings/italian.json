@@ -1,0 +1,88 @@
+{
+  "width": [
+    1
+  ],
+  "max_moves": 6,
+  "book": [
+    {
+      "after": [
+        "e2e4"
+      ],
+      "replies": [
+        [
+          "e7e5",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "replies": [
+        [
+          "b8c6",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4"
+      ],
+      "replies": [
+        [
+          "f8c5",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "f8c5",
+        "d2d3"
+      ],
+      "replies": [
+        [
+          "g8f6",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "f8c5",
+        "d2d3",
+        "g8f6",
+        "e1g1"
+      ],
+      "replies": [
+        [
+          "d7d6",
+          1
+        ]
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Giuoco Pianissimo line. Weights select training moves."
+  },
+  "stop_at_castle": false
+}

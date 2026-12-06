@@ -2,6 +2,7 @@ package app.londontrainer
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.media.AudioAttributes
 import android.media.SoundPool
 import androidx.compose.runtime.getValue
@@ -9,9 +10,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
-import org.json.JSONArray
+import java.util.concurrent.ConcurrentHashMap
 
 fun epochDay() = LocalDate.now().toEpochDay()
+
+/** Debug builds also offer openings whose content is still being written. */
+fun Context.isDebuggable() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+fun Context.readAsset(path: String) = assets.open(path).bufferedReader().use { it.readText() }
 
 class Settings(private val prefs: SharedPreferences) {
     var sound by mutableStateOf(prefs.getBoolean("sound", true))
@@ -38,39 +44,38 @@ class App private constructor(context: Context) {
         }
     }
 
-    val rep = parseRepertoire(context.assets.open("repertoire.json").bufferedReader().use { it.readText() })
-    private val prefs = context.getSharedPreferences("trainer", Context.MODE_PRIVATE)
+    val openings = Openings(context::readAsset)
+    private val prefs = context.getSharedPreferences(SettingsFile, Context.MODE_PRIVATE)
     val settings = Settings(prefs)
     val analytics = Analytics(context)
+    private val store = ProgressStore({ context.getSharedPreferences(it, Context.MODE_PRIVATE) }, context::readAsset)
+
+    /** The picker's choices: finished openings, plus unfinished ones in debug builds. */
+    val offered = openings.offered(withIncomplete = context.isDebuggable())
+
+    /** The opening being studied, remembered between launches. */
+    var opening by mutableStateOf(openings.choose(prefs.getString(OpeningKey, null), offered))
+        private set
 
     init {
-        if (!prefs.getBoolean("migratedV1", false)) {
-            val old = context.getSharedPreferences("progress-2551", Context.MODE_PRIVATE)
-            val array = JSONArray(context.assets.open("legacy-positions.json").bufferedReader().use { it.readText() })
-            val keys = List(array.length()) { array.getString(it) }
-            val migrated = migrateCards(keys, old.getStringSet("seen", emptySet()).orEmpty(), old.getStringSet("missed", emptySet()).orEmpty(), epochDay())
-            val current = parseCards(prefs.getString("cards", "").orEmpty())
-            prefs.edit().putString("cards", Memory(migrated + current).serialize())
-                .putInt("lines", prefs.getInt("lines", old.getInt("runs", 0)))
-                .putInt("cleanLines", prefs.getInt("cleanLines", old.getInt("clean", 0)))
-                .putBoolean("migratedV1", true).commit()
-        }
+        analytics.opening = opening.id
     }
 
-    // Saved on every graded answer, so leaving mid-line never loses what you just learned.
-    val memory = Memory(
-        parseCards(prefs.getString("cards", "").orEmpty()),
-        prefs.getInt("streak", 0),
-        prefs.getLong("lastDay", Long.MIN_VALUE),
-        prefs.getInt("lines", 0),
-        prefs.getInt("cleanLines", 0),
-    ) { m ->
-        prefs.edit()
-            .putString("cards", m.serialize()) // Retain progress even when a session ends before its last move.
-            .putInt("streak", m.streak).putLong("lastDay", m.lastDay)
-            .putInt("lines", m.lines).putInt("cleanLines", m.cleanLines)
-            .apply()
+    fun select(choice: Opening) {
+        if (choice == opening || choice !in offered) return
+        opening = choice
+        prefs.edit().putString(OpeningKey, choice.id).apply()
+        analytics.openingSelected(choice.id)
     }
+
+    private val courses = ConcurrentHashMap<String, Course>()
+
+    /** The opening's course if it's already loaded, so switching back to it needs no loading screen. */
+    fun loaded(opening: Opening): Course? = courses[opening.id]
+
+    /** An opening's tree and the player's progress in it, loaded once. London's tree is large: call this off the main thread. */
+    fun course(opening: Opening): Course =
+        courses.computeIfAbsent(opening.id) { Course(opening, openings.tree(opening), store.memory(opening, epochDay())) }
 
     private val pool = SoundPool.Builder()
         .setMaxStreams(4)
@@ -85,4 +90,3 @@ class App private constructor(context: Context) {
         if (settings.sound) pool.play(sounds.getValue(fx), 1f, 1f, 1, 0, 1f)
     }
 }
-

@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 class ProgressTest {
-    private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
     private val today = 100L
 
     @Test fun statsSortPositionsIntoStagesAndIgnoreUnknownKeys() {

@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "nodes": [
+    {
+      "u": "c7c6",
+      "s": "c6",
+      "t": "plan",
+      "w": "Prepare ...d5 with the c-pawn supporting d5.",
+      "b": [
+        [
+          "d2d4",
+          "d4",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "u": "d7d5",
+      "s": "d5",
+      "t": "plan",
+      "w": "Challenge White’s e4 pawn with your d-pawn.",
+      "b": [
+        [
+          "b1c3",
+          "Nc3",
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "u": "d5e4",
+      "s": "dxe4",
+      "t": "plan",
+      "w": "Exchange on e4 and draw White’s knight toward the center.",
+      "b": [
+        [
+          "c3e4",
+          "Nxe4",
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "u": "c8f5",
+      "s": "Bf5",
+      "t": "plan",
+      "w": "Develop your light-squared bishop outside the pawn chain and attack the knight on e4.",
+      "b": [
+        [
+          "e4g3",
+          "Ng3",
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "u": "f5g6",
+      "s": "Bg6",
+      "t": "plan",
+      "w": "Retreat along the diagonal so the knight on g3 cannot take your bishop.",
+      "b": []
+    }
+  ],
+  "groups": [
+    {
+      "n": "Classical Variation",
+      "d": "Exchange on e4 and bring the light-squared bishop out before playing ...e6.",
+      "p": [
+        "e2e4",
+        "d2d4",
+        "b1c3",
+        "c3e4",
+        "e4g3"
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Classical Variation line. Weights select training moves."
+  },
+  "first": [
+    [
+      "e2e4",
+      "e4",
+      1,
+      0
+    ]
+  ]
+}

@@ -38,8 +38,8 @@ android {
         applicationId = "com.tbse.london"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0"
+        versionCode = 8
+        versionName = "2.2"
     }
     buildFeatures { compose = true }
     signingConfigs {
@@ -74,7 +74,7 @@ play {
     resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.AUTO)
 }
 
-tasks.withType<Test> { inputs.files("src/main/assets/repertoire.json", "src/main/assets/legacy-positions.json") }
+tasks.withType<Test> { inputs.dir("src/main/assets/openings") }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))

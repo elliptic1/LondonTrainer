@@ -39,17 +39,26 @@ private const val ThinkMs = 450L
 private const val PunishMs = 1700L
 
 class Drill(
-    private val rep: Repertoire,
-    private val memory: Memory,
+    private val course: Course,
     val session: Session,
     private val teach: Boolean,
     private val today: Long,
     private val fx: (Fx) -> Unit = {},
     private val rng: Random = Random,
 ) {
+    private val rep = course.rep
+    private val memory = course.memory
+    val opening get() = course.opening
+    val playsWhite get() = rep.playsWhite
+
+    /** Which of `steps` are the player's: even with White, odd with Black. */
+    private val mine = if (playsWhite) 0 else 1
+
     private var position by mutableStateOf(Position.start())
     private var last by mutableStateOf<String?>(null)
-    var nodeId by mutableIntStateOf(0)
+
+    /** The player's node; [Repertoire.Before] while the opponent's first move is still to come. */
+    var nodeId by mutableIntStateOf(rep.start)
         private set
     var phase by mutableStateOf(Phase.Yours)
         private set
@@ -57,7 +66,13 @@ class Drill(
         private set
     var mark by mutableStateOf<Mark?>(null)
         private set
-    var feedback by mutableStateOf(Feedback("You're White. Play the London: drag a piece to its square, or tap one then the other.", Tone.Info))
+    var feedback by mutableStateOf(
+        Feedback(
+            if (playsWhite) "You're White. Play the ${opening.short}: drag a piece to its square, or tap one then the other."
+            else "You're Black, so White moves first. Then play the ${opening.short}: drag a piece to its square, or tap one then the other.",
+            Tone.Info,
+        ),
+    )
         private set
     var hints by mutableIntStateOf(0)
         private set
@@ -95,14 +110,18 @@ class Drill(
     val shown get() = if (!reviewable || cursor == steps.size) position else if (cursor == 0) Position.start() else steps[cursor - 1].position
     val shownLast get() = if (!reviewable || cursor == steps.size) last else steps.getOrNull(cursor - 1)?.ply?.uci
     /** Setup moves made so far, counting only the right piece (a rook from e1 to g1 isn't O-O). */
-    val played get() = steps.filterIndexed { i, s -> i % 2 == 0 && PLAN_PIECE[s.ply.uci] == s.position.board[Position.sq(s.ply.uci, 2)] }.map { it.ply.uci }.toSet()
+    val played get() = steps.filterIndexed { i, s -> i % 2 == mine && opening.planPiece[s.ply.uci] == s.position.board[Position.sq(s.ply.uci, 2)] }.map { it.ply.uci }.toSet()
     val moving get() = phase == Phase.Yours
 
     /** The right moves for every position missed this session, with why: shown once it's over. */
     val recap get() = recap(rep, missedAt.map { it.value to it.key })
 
     init {
-        if (session is Session.Review) nextCard() else enter(0)
+        when {
+            session is Session.Review -> nextCard()
+            playsWhite -> enter(0)
+            else -> phase = Phase.Black // the opponent opens
+        }
     }
 
     private val key get() = rep.keys[nodeId]
@@ -140,7 +159,7 @@ class Drill(
             mark = Mark(to, Tone.Warn) // the arrow and its explanation are still up: no need to replace them
             return false
         }
-        return when (val result = judge(node, uci, position.board[Position.sq(uci, 0)])) {
+        return when (val result = judge(node, uci, position.board[Position.sq(uci, 0)], opening)) {
             Attempt.Correct -> {
                 correct()
                 true
@@ -228,9 +247,10 @@ class Drill(
 
     private fun chooseBlack(): Reply {
         val forced = (session as? Session.Line)?.prefix?.getOrNull(steps.size / 2)
-        return node.replies.firstOrNull { it.uci == forced } ?: chooseReply(
+        val options = rep.repliesAt(nodeId)
+        return options.firstOrNull { it.uci == forced } ?: chooseReply(
             rep.nodes,
-            node,
+            options,
             due = { id -> memory.cards[rep.keys[id]]?.let { it.due <= today } ?: false },
             new = { id -> rep.keys[id] !in memory.cards },
             rng,
@@ -265,7 +285,7 @@ class Drill(
             arrows = listOf(arrow(node.uci, Tone.Teach))
             return
         }
-        val piece = when (position.board[Position.sq(node.uci, 0)]) {
+        val piece = when (position.board[Position.sq(node.uci, 0)].uppercaseChar()) {
             'K' -> "king"; 'Q' -> "queen"; 'R' -> "rook"; 'B' -> "bishop"; 'N' -> "knight"; else -> "pawn"
         }
         val nudge = "Look at your $piece on ${node.uci.take(2)}."
@@ -273,7 +293,9 @@ class Drill(
         when {
             threat == null -> feedback = Feedback(if (node.tag == "plan") "Nothing urgent. What does the setup still need?" else "Something needs attention before the plan continues.", Tone.Info, "Hint")
             else -> {
-                val text = if ('x' in threat.san || '+' in threat.san) "Black is threatening ...${threat.san}." else "Black wants to play ...${threat.san}."
+                val them = opening.opponent.label
+                val move = opening.opponentMove(threat.san)
+                val text = if ('x' in threat.san || '+' in threat.san) "$them is threatening $move." else "$them wants to play $move."
                 feedback = Feedback(text, Tone.Info, "Hint")
                 arrows = listOf(arrow(threat.uci, Tone.Bad))
             }
@@ -296,7 +318,11 @@ class Drill(
         slip = Grade.Clean
         nodeId = id
         teaching = false
-        feedback = Feedback(path.lastOrNull()?.let { "Black played ...${it.san}. What's your move?" } ?: "How does the London start?", Tone.Info, "Review")
+        feedback = Feedback(
+            path.lastOrNull()?.let { "${opening.opponent.label} played ${opening.opponentMove(it.san)}. What's your move?" } ?: "How does the ${opening.short} start?",
+            Tone.Info,
+            "Review",
+        )
         val into = path.lastOrNull()
         entering = into?.let { Reply(it.uci, it.san, 0, id) }
         phase = if (into == null) Phase.Yours else Phase.Black
@@ -314,6 +340,7 @@ class Drill(
         if (!reviewable || cursor == steps.size && !inspecting) return null
         val step = steps.getOrNull(cursor - 1) ?: return Feedback("The starting position. Use the arrows to walk through the line.", Tone.Info, "Line review")
         val why = step.ply.why
-        return if (why != null) Feedback("${step.ply.san}: $why", Tone.Good, "Your move") else Feedback("Black played ...${step.ply.san}.", Tone.Info, "Black's move")
+        val them = opening.opponent.label
+        return if (why != null) Feedback("${step.ply.san}: $why", Tone.Good, "Your move") else Feedback("$them played ${opening.opponentMove(step.ply.san)}.", Tone.Info, "$them's move")
     }
 }

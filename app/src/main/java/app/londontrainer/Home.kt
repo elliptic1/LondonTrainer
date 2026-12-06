@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -44,8 +45,9 @@ fun SectionTitle(text: String) {
 
 @Composable
 fun HomeScreen(
-    rep: Repertoire,
-    memory: Memory,
+    course: Course,
+    offered: List<Opening>,
+    onPick: (Opening) -> Unit,
     today: Long,
     due: Int,
     onReview: () -> Unit,
@@ -55,16 +57,21 @@ fun HomeScreen(
     onProgress: () -> Unit = {},
     onExplore: () -> Unit = {},
 ) {
-    val ready = remember(memory.cards) { memory.readiness(rep) }
-    val moves = remember(memory.cards) { memory.movesKnownFromStart(rep) }
+    val opening = course.opening
+    val rep = course.rep
+    val memory = course.memory
+    val ready = remember(course, memory.cards) { memory.readiness(rep) }
+    val moves = remember(course, memory.cards) { memory.movesKnownFromStart(rep) }
     Page {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("London Trainer", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("London Trainer", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
             IconTap(R.drawable.ic_settings, "Settings", onClick = onSettings)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(8.dp))
-            Readiness(ready[0].toFloat(), moves, memory.streakOn(today), memory.lines, memory.cleanLines)
+            OpeningPicker(opening, offered, onPick)
+            Spacer(Modifier.height(8.dp))
+            Readiness(rep.overall(ready).toFloat(), moves, memory.streakOn(today), memory.lines, memory.cleanLines, opening)
             Spacer(Modifier.height(16.dp))
             when {
                 due > 0 -> {
@@ -75,27 +82,19 @@ fun HomeScreen(
                 memory.cards.isEmpty() -> PrimaryButton("Play your first line", Modifier.fillMaxWidth()) { onLine(null) }
                 else -> PrimaryButton("Play a line", Modifier.fillMaxWidth()) { onLine(null) }
             }
-            SectionTitle("PRACTICE BY OPENING")
+            if (rep.groups.isNotEmpty()) SectionTitle("PRACTICE BY VARIATION")
             rep.groups.forEach { g -> GroupRow(g, memory.groupReadiness(rep, g.prefix, ready).toFloat()) { onLine(g) } }
             SectionTitle("LEARN")
             LinkRow("Your progress", "What's sticking, what's coming up, and your weak spots", onProgress)
             LinkRow("Explore lines", "Browse every line with explanations, then practice one", onExplore)
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.Panel)
-                    .clickable(role = Role.Button, onClick = onGuide).padding(14.dp),
-            ) {
-                Column {
-                    Text("How the London works", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("The setup, Black's tests, and what to do next", color = Palette.Muted, fontSize = 13.sp)
-                }
-            }
-            Spacer(Modifier.height(20.dp))
+            LinkRow("How the ${opening.short} works", "The setup, ${opening.opponent.label}'s tests, and what to do next", onGuide)
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-private fun Readiness(share: Float, moves: Double, streak: Int, lines: Int, clean: Int) {
+private fun Readiness(share: Float, moves: Double, streak: Int, lines: Int, clean: Int, opening: Opening) {
     val swept by animateFloatAsState(share, tween(600))
     val percent = (share * 100).roundToInt()
     Row(
@@ -107,13 +106,13 @@ private fun Readiness(share: Float, moves: Double, streak: Int, lines: Int, clea
             Canvas(Modifier.fillMaxSize().padding(5.dp)) {
                 val stroke = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
                 drawArc(Palette.Raised, -90f, 360f, false, style = stroke)
-                if (swept > 0f) drawArc(Palette.Green, -90f, 360f * swept, false, style = stroke)
+                if (swept > 0f) drawArc(Color(opening.accent), -90f, 360f * swept, false, style = stroke)
             }
             Text("$percent%", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(14.dp))
         Column {
-            Text("London readiness", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("${opening.short} readiness", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
                 if (moves < 1) "Your chance of knowing every move in a typical line."
                 else "$percent% of typical lines known from start to finish.",

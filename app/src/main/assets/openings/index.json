@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "default": "london",
+  "openings": [
+    "london",
+    "french",
+    "sicilian-dragon",
+    "caro-kann",
+    "kings-indian",
+    "italian",
+    "queens-gambit-declined"
+  ]
+}

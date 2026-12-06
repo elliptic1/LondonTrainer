@@ -27,11 +27,33 @@ fun nextReminder(now: LocalDateTime, hour: Int): LocalDateTime {
     return if (todayAt.isAfter(now)) todayAt else todayAt.plusDays(1)
 }
 
-/** What the reminder says, or null to stay quiet: nothing is due, or you've already practiced today. */
-fun reminderText(due: Int, practicedToday: Boolean): String? = when {
-    due <= 0 || practicedToday -> null
-    due == 1 -> "1 position is ready for review. It only takes a minute."
-    else -> "$due positions are ready for review. A few minutes keeps the London fresh."
+/**
+ * Openings with positions due, most first, as (opening, due). Each opening on its own: one practiced
+ * today stays quiet, the others can still be due. `progress` gives an opening's cards and last practice day.
+ */
+fun pendingReviews(
+    openings: List<Opening>,
+    progress: (Opening) -> Pair<Map<String, Card>, Long>,
+    tree: (Opening) -> Repertoire,
+    today: Long,
+): List<Pair<Opening, Int>> = openings.mapNotNull { opening ->
+    val (cards, lastDay) = progress(opening)
+    if (cards.isEmpty() || lastDay == today) return@mapNotNull null
+    val due = Memory(cards).dueIds(tree(opening), today).size // the same count the home screen shows
+    if (due > 0) opening to due else null
+}.sortedByDescending { it.second }
+
+/** What the reminder says about `pending`, each opening's short name and positions due, or null to stay quiet. */
+fun reminderText(pending: List<Pair<String, Int>>): String? {
+    val due = pending.filter { it.second > 0 }
+    if (due.isEmpty()) return null
+    val counts = due.map { (name, n) -> "$n $name position${if (n == 1) "" else "s"}" }
+    val list = if (counts.size == 1) counts[0] else counts.dropLast(1).joinToString(", ") + " and " + counts.last()
+    return when {
+        due.sumOf { it.second } == 1 -> "$list is ready for review. It only takes a minute."
+        due.size == 1 -> "$list are ready for review. A few minutes keeps the ${due[0].first} fresh."
+        else -> "$list are ready for review. A few minutes keeps them fresh."
+    }
 }
 
 /**
@@ -41,11 +63,14 @@ fun reminderText(due: Int, practicedToday: Boolean): String? = when {
  * ponytail: no RECEIVE_BOOT_COMPLETED (no new permissions), so after a reboot or force-stop the
  * reminder resumes the next time the app is opened. Add a boot receiver if that gap matters.
  */
-class Reminders(private val context: Context) {
+class Reminders(private val context: Context, private val openingId: String) {
     private val prefs = context.getSharedPreferences("reminder", Context.MODE_PRIVATE)
+    // London keeps the original keys and the original alarm request code on upgrade.
+    private fun key(name: String) = if (openingId == LondonId) name else "$openingId-$name"
+    val requestCode get() = if (openingId == LondonId) 0 else openingId.hashCode()
 
-    val enabled get() = prefs.getBoolean("enabled", false)
-    val hour get() = prefs.getInt("hour", DefaultReminderHour).takeIf { it in ReminderHours } ?: DefaultReminderHour
+    val enabled get() = prefs.getBoolean(key("enabled"), false)
+    val hour get() = prefs.getInt(key("hour"), DefaultReminderHour).takeIf { it in ReminderHours } ?: DefaultReminderHour
 
     /** Notifications are on for this app (and, on Android 13+, the permission has been granted). */
     fun allowed(): Boolean {
@@ -55,19 +80,19 @@ class Reminders(private val context: Context) {
     }
 
     fun set(enabled: Boolean, hour: Int = this.hour) {
-        prefs.edit { putBoolean("enabled", enabled).putInt("hour", hour) }
+        prefs.edit { putBoolean(key("enabled"), enabled).putInt(key("hour"), hour) }
         reschedule()
     }
 
     /** Alarms don't survive a reboot or force-stop, so this runs on every launch and every reminder. */
-    fun reschedule() {
+    fun reschedule(offered: Boolean = true) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val pending = PendingIntent.getBroadcast(
-            context, 0, Intent(context, ReminderReceiver::class.java),
+            context, requestCode, Intent(context, ReminderReceiver::class.java).putExtra(OpeningExtra, openingId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         alarms.cancel(pending)
-        if (!enabled) return
+        if (!offered || !enabled) return
         val at = nextReminder(LocalDateTime.now(), hour).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         alarms.setWindow(AlarmManager.RTC, at, WindowMs, pending)
     }
@@ -76,33 +101,34 @@ class Reminders(private val context: Context) {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        val reminders = Reminders(app)
-        reminders.reschedule() // tomorrow's
+        val id = intent.getStringExtra(OpeningExtra) ?: LondonId
+        val openings = Openings(app::readAsset)
+        val opening = openings.offered(app.isDebuggable()).firstOrNull { it.id == id } ?: return
+        val reminders = Reminders(app, opening.id)
+        reminders.reschedule()
         if (!reminders.enabled || !reminders.allowed()) return
-        val done = goAsync() // reading the repertoire takes a moment: keep it off the main thread
+        val done = goAsync() // reading the repertoires takes a moment: keep it off the main thread
         Thread {
             try {
-                notifyIfDue(app)
+                notifyIfDue(app, openings, opening, reminders.requestCode)
             } finally {
                 done.finish()
             }
         }.start()
     }
 
-    private fun notifyIfDue(context: Context) {
+    private fun notifyIfDue(context: Context, openings: Openings, opening: Opening, requestCode: Int) {
         val today = LocalDate.now().toEpochDay()
-        val prefs = context.getSharedPreferences("trainer", Context.MODE_PRIVATE)
-        val cards = parseCards(prefs.getString("cards", "").orEmpty())
-        if (cards.isEmpty()) return
-        val rep = parseRepertoire(context.assets.open("repertoire.json").bufferedReader().use { it.readText() })
-        val due = Memory(cards).dueIds(rep, today).size // the same count the home screen shows
-        val text = reminderText(due, prefs.getLong("lastDay", Long.MIN_VALUE) == today) ?: return
+        val store = ProgressStore({ context.getSharedPreferences(it, Context.MODE_PRIVATE) }, context::readAsset)
+        val pending = pendingReviews(listOf(opening), store::peek, openings::tree, today)
+        val text = reminderText(pending.map { (opening, due) -> opening.short to due }) ?: return
 
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(Channel, "Review reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            context, requestCode,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(OpeningExtra, opening.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, Channel)
@@ -115,7 +141,7 @@ class ReminderReceiver : BroadcastReceiver() {
             .build()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        ) manager.notify(1, notification)
+        ) manager.notify(opening.id, 1, notification)
     }
 
     private companion object {

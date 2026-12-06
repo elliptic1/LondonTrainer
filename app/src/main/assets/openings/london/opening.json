@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "id": "london",
+  "name": "London System",
+  "short": "London",
+  "side": "white",
+  "complete": true,
+  "accent": "#81B64C",
+  "summary": "One solid setup for White against almost anything Black plays.",
+  "tree": "repertoire.json",
+  "legacy": "legacy-positions.json",
+  "plan": [
+    { "uci": "d2d4", "label": "d4", "piece": "P" },
+    { "uci": "c1f4", "label": "Bf4", "piece": "B" },
+    { "uci": "e2e3", "label": "e3", "piece": "P" },
+    { "uci": "g1f3", "label": "Nf3", "piece": "N" },
+    { "uci": "c2c3", "label": "c3", "piece": "P" },
+    { "uci": "b1d2", "label": "Nbd2", "piece": "N" },
+    { "uci": "f1d3", "label": "Bd3", "piece": "B" },
+    { "uci": "e1g1", "label": "O-O", "piece": "K" }
+  ],
+  "orderNotes": [
+    { "played": "e2e3", "expected": "c1f4", "text": "e3 is part of the setup, but it would shut your bishop in. Get Bf4 out first." }
+  ],
+  "guide": {
+    "setup": "These eight moves are your usual setup. Answer threats first; in some positions, castling queenside is safer. Tap a move to see where it goes.",
+    "tests": [
+      { "move": "...Bd6", "answer": "Bg3", "why": "Black offers to trade your best bishop. Step back to g3. If ...Bxg3, hxg3 gives your rook a half-open h-file and keeps your kingside solid." },
+      { "move": "...c5", "answer": "c3", "why": "Black hits d4. c3 backs up your center; check for tactical threats before deciding whether to exchange pawns." },
+      { "move": "...Qb6", "answer": "Qb3 or Qc1", "why": "The queen eyes b2, which your bishop stopped guarding when it left c1. Qb3 offers a trade; Qc1 guards it quietly." },
+      { "move": "...Nh5", "answer": "Bg3", "why": "The knight chases your bishop, so step aside. If ...Nxg3, hxg3 gives your rook a half-open h-file." },
+      { "move": "...cxd4", "answer": "exd4", "why": "Take back with the e-pawn. You keep a pawn in the center, and your bishop stays outside the chain." },
+      { "move": "...e5", "answer": "Check the center", "why": "Black challenges d4 and opens lines. Look for a safe dxe5 capture, and check what Black would take in return before continuing the setup." },
+      { "move": "...Bf5", "answer": "Watch d3", "why": "Black copies your bishop. Bd3 challenges it only while your queen still guards d3. Once c3 and Nbd2 are in, ...Bxd3 just wins the bishop, so develop it to e2 instead." },
+      { "move": "...Ne4", "answer": "Nbd2 or Bd3", "why": "The knight jumps into the center. Don't panic: your next developing moves challenge it." }
+    ],
+    "ideas": [
+      { "title": "Plant a knight on e5", "text": "Ne5 is your natural outpost, supported by your pawn on d4. Once your bishop leaves f4, the f-pawn can reinforce the knight. Then bring a rook or your queen toward Black's king." },
+      { "title": "Break with e4", "text": "With the queen on e2 or c2 and a rook on e1, push e4. It opens the center for your bishops just when they're best placed." },
+      { "title": "Keep your bishop", "text": "When ...Nh5 or ...h5 is in the air, h3 gives the bishop a safe home on h2. It's the piece that makes the London work." },
+      { "title": "Hold the queenside", "text": "If Black starts ...b5 and ...b4 to pry at c3, slow it down with a3 or a4 before it gets there." }
+    ]
+  }
+}

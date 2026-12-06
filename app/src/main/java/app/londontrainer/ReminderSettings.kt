@@ -29,19 +29,19 @@ private fun hourLabel(hour: Int) = LocalTime.of(hour, 0).format(DateTimeFormatte
 
 /** Off until the player turns it on; on Android 13+ that's also when notification permission is asked for. */
 @Composable
-fun ReminderSettings() {
+fun ReminderSettings(opening: Opening) {
     val context = LocalContext.current
-    val reminders = remember { Reminders(context.applicationContext) }
-    var on by remember { mutableStateOf(reminders.enabled && reminders.allowed()) }
-    var hour by remember { mutableIntStateOf(reminders.hour) }
-    var blocked by remember { mutableStateOf(false) }
+    val reminders = remember(opening) { Reminders(context.applicationContext, opening.id) }
+    var on by remember(reminders) { mutableStateOf(reminders.enabled && reminders.allowed()) }
+    var hour by remember(reminders) { mutableIntStateOf(reminders.hour) }
+    var blocked by remember(reminders) { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         on = granted && reminders.allowed()
         blocked = !on
         reminders.set(on, hour)
     }
 
-    Toggle("Daily review reminder", "A quiet nudge at ${hourLabel(hour)} when positions are due and you haven't practiced yet that day.", on) { want ->
+    Toggle("Daily review reminder", "Get a reminder at ${hourLabel(hour)} if ${opening.short} positions are due and you haven't practiced this opening that day.", on) { want ->
         when {
             !want -> { on = false; blocked = false; reminders.set(false, hour) }
             reminders.allowed() -> { on = true; blocked = false; reminders.set(true, hour) }
@@ -50,7 +50,7 @@ fun ReminderSettings() {
         }
     }
     if (on) {
-        Row(Modifier.padding(top = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.padding(top = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ReminderHours.forEach { h ->
                 val chosen = h == hour
                 Text(

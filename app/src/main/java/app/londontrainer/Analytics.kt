@@ -8,7 +8,15 @@ import com.google.firebase.analytics.FirebaseAnalytics
 class Analytics(context: Context) {
     private val fa = FirebaseAnalytics.getInstance(context)
 
+    /** The opening being studied (its id, such as "london"): a user property, and a parameter on every event. */
+    var opening: String = LondonId
+        set(value) {
+            field = value
+            fa.setUserProperty("opening", value)
+        }
+
     private fun log(event: String, vararg params: Pair<String, Any>) = fa.logEvent(event, Bundle().apply {
+        putString("opening", opening)
         for ((k, v) in params) when (v) {
             is String -> putString(k, v.take(100)) // GA truncates longer values
             is Int -> putLong(k, v.toLong())
@@ -17,6 +25,11 @@ class Analytics(context: Context) {
     })
 
     fun screen(name: String) = log(FirebaseAnalytics.Event.SCREEN_VIEW, FirebaseAnalytics.Param.SCREEN_NAME to name, FirebaseAnalytics.Param.SCREEN_CLASS to name)
+
+    fun openingSelected(id: String) {
+        opening = id
+        log("opening_select")
+    }
 
     fun lessonStart(session: Session) =
         log("lesson_start", "line" to session.title, "mode" to if (session is Session.Review) "review" else "line")

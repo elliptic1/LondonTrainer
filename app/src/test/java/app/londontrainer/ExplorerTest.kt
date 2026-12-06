@@ -7,7 +7,7 @@ import java.io.File
 import kotlin.random.Random
 
 class ExplorerTest {
-    private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
 
     @Test fun branchesAreMostPopularFirstAndShareTheWhole() {
         val b = branches(rep.nodes[0])

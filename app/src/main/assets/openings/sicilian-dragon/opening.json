@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "id": "sicilian-dragon",
+  "name": "Sicilian Dragon",
+  "short": "Sicilian Dragon",
+  "side": "black",
+  "complete": false,
+  "accent": "#6D89BC",
+  "summary": "Use the c-pawn to unbalance the center and develop the bishop to g7.",
+  "tree": "repertoire.json",
+  "plan": [
+    {
+      "uci": "c7c5",
+      "label": "c5",
+      "piece": "P",
+      "why": "Fight for d4 with your c-pawn and leave the center asymmetric."
+    },
+    {
+      "uci": "d7d6",
+      "label": "d6",
+      "piece": "P",
+      "why": "Control e5 and give your c8 bishop a route out."
+    },
+    {
+      "uci": "c5d4",
+      "label": "cxd4",
+      "piece": "P",
+      "why": "Trade your c-pawn for White’s central d-pawn."
+    },
+    {
+      "uci": "g8f6",
+      "label": "Nf6",
+      "piece": "N",
+      "why": "Develop with an attack on White’s e4 pawn."
+    },
+    {
+      "uci": "g7g6",
+      "label": "g6",
+      "piece": "P",
+      "why": "Prepare to put your bishop on g7, where it will cover the long diagonal."
+    },
+    {
+      "uci": "f8g7",
+      "label": "Bg7",
+      "piece": "B",
+      "why": "Develop the Dragon bishop and clear f8 for kingside castling."
+    }
+  ],
+  "guide": {
+    "setup": "In the Open Sicilian, exchange on d4 and fianchetto the dark-squared bishop.",
+    "line": [
+      "e2e4",
+      "c7c5",
+      "g1f3",
+      "d7d6",
+      "d2d4",
+      "c5d4",
+      "f3d4",
+      "g8f6",
+      "b1c3",
+      "g7g6",
+      "c1e3",
+      "f8g7"
+    ],
+    "ideas": [
+      {
+        "title": "Use the half-open c-file",
+        "text": "A rook on c8 can build pressure against a queenside castle. White may prepare Qd2 and advance the kingside pawns."
+      }
+    ]
+  }
+}

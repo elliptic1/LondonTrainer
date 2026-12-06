@@ -91,16 +91,20 @@ private class Motion(val flights: List<Flight>, val fading: List<Pair<Int, Char>
 /** The piece that just left the finger, where it was and how big it was drawn. */
 private class Release(val from: Int, val at: Offset, val scale: Float)
 
-private fun center(s: Int) = Offset(s % 8 + 0.5f, 7 - s / 8 + 0.5f)
+/** The square drawn at screen column `col` and row `row` (row 0 at the top): a1 bottom left, or h8 when flipped. */
+internal fun squareOnScreen(col: Int, row: Int, flipped: Boolean) = ((7 - row) * 8 + col).let { if (flipped) 63 - it else it }
 
-private fun motionBetween(before: CharArray, after: CharArray, release: Release?): Motion {
+/** Square centers in squares from the board's top left. Flipped puts Black at the bottom. */
+private fun center(s: Int, flipped: Boolean) = (if (flipped) 63 - s else s).let { Offset(it % 8 + 0.5f, 7 - it / 8 + 0.5f) }
+
+private fun motionBetween(before: CharArray, after: CharArray, release: Release?, flipped: Boolean): Motion {
     val (slides, left) = diffBoards(before, after)
     val flights = slides.map { (from, to) ->
         val held = release?.takeIf { it.from == from }
-        Flight(after[to], to, held?.at ?: center(from), center(to), held?.scale ?: 1f)
+        Flight(after[to], to, held?.at ?: center(from, flipped), center(to, flipped), held?.scale ?: 1f)
     }
     // Nothing moved: the move was refused, so the held piece goes home.
-    val home = release?.takeIf { slides.isEmpty() && before[it.from] != '.' }?.let { Flight(before[it.from], it.from, it.at, center(it.from), it.scale) }
+    val home = release?.takeIf { slides.isEmpty() && before[it.from] != '.' }?.let { Flight(before[it.from], it.from, it.at, center(it.from, flipped), it.scale) }
     return Motion(flights + listOfNotNull(home), left.map { it to before[it] })
 }
 
@@ -120,6 +124,7 @@ fun Board(
     onPick: (Int) -> Boolean = { false },
     onDrop: (Int) -> Boolean = { false },
     interactive: Boolean = true, // false: squares are only described to screen readers, never offered as buttons
+    flipped: Boolean = false, // Black at the bottom, for openings played as Black
 ) {
     val art = PieceArt.mapValues { ImageBitmap.imageResource(it.value) }
     val haptics = LocalHapticFeedback.current
@@ -128,20 +133,21 @@ fun Board(
     val pick by rememberUpdatedState(onPick)
     val drop by rememberUpdatedState(onDrop)
     val current by rememberUpdatedState(selected)
+    val flip by rememberUpdatedState(flipped)
 
     var dragFrom by remember { mutableIntStateOf(-1) }
     var dragAt by remember { mutableStateOf(Offset.Zero) }
     var grabbedAt by remember { mutableStateOf(Offset.Zero) }
     val lift = remember { Animatable(0f) }
     fun heldCenter(cell: Float, l: Float) =
-        (dragAt + (center(dragFrom) * cell - grabbedAt) * (1 - l)) / cell + Offset(0f, -LiftedRise * l)
+        (dragAt + (center(dragFrom, flip) * cell - grabbedAt) * (1 - l)) / cell + Offset(0f, -LiftedRise * l)
 
     // Built during composition so the first frame of a move already shows the piece at its start.
     val shown = remember { arrayOf(position) }
     val released = remember { arrayOfNulls<Release>(1) }
     var refused by remember { mutableIntStateOf(0) }
-    val motion = remember(position, refused) {
-        motionBetween(shown[0].board, position.board, released[0]).also {
+    val motion = remember(position, refused, flipped) {
+        motionBetween(shown[0].board, position.board, released[0], flipped).also {
             shown[0] = position
             released[0] = null
         }
@@ -167,12 +173,12 @@ fun Board(
 
     Box(
         modifier
-            .semantics { contentDescription = "Chess board, White at the bottom" }
+            .semantics { contentDescription = "Chess board, ${if (flipped) "Black" else "White"} at the bottom" }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val width = size.width.toFloat()
-                    val from = squareAt(down.position, width)
+                    val from = squareAt(down.position, width, flip)
                     if (from < 0) return@awaitEachGesture
                     val again = current == from
                     if (!pick(from)) {
@@ -196,13 +202,13 @@ fun Board(
                     released[0] = Release(from, heldCenter(width / 8f, lift.value), 1 + (LiftedScale - 1) * lift.value)
                     dragFrom = -1
                     scope.launch { lift.snapTo(0f) }
-                    if (!finished || !drop(squareAt(dragAt, width))) refused++
+                    if (!finished || !drop(squareAt(dragAt, width, flip))) refused++
                 }
             },
     ) {
     Canvas(Modifier.fillMaxSize()) {
         val cell = size.width / 8f
-        fun corner(s: Int) = Offset(s % 8 * cell, (7 - s / 8) * cell)
+        fun corner(s: Int) = (center(s, flipped) - Offset(0.5f, 0.5f)) * cell
         val square = Size(cell, cell)
         fun light(s: Int) = (s % 8 + s / 8) % 2 == 1
         val t = motion.t.value
@@ -216,11 +222,13 @@ fun Board(
             if (s == mark?.square && mark.tone == Tone.Bad) drawRect(Palette.Bad, corner(s), square, alpha = 0.6f * badge.value)
         }
         for (i in 0..7) {
-            val file = labels.first[i]
-            val rank = labels.second[i]
+            val bottom = squareOnScreen(i, 7, flipped) // file letters along the bottom row
+            val left = squareOnScreen(0, i, flipped) // rank numbers down the left column
+            val file = labels.first[bottom % 8]
+            val rank = labels.second[left / 8]
             val pad = cell * 0.05f
-            drawText(file, if (light(i)) colors.dark else colors.light, Offset((i + 1) * cell - file.size.width - pad, size.height - file.size.height))
-            drawText(rank, if (light(i * 8)) colors.dark else colors.light, Offset(pad, (7 - i) * cell))
+            drawText(file, if (light(bottom)) colors.dark else colors.light, Offset((i + 1) * cell - file.size.width - pad, size.height - file.size.height))
+            drawText(rank, if (light(left)) colors.dark else colors.light, Offset(pad, i * cell))
         }
         for (s in targets) {
             val c = corner(s) + Offset(cell / 2, cell / 2)
@@ -228,22 +236,22 @@ fun Board(
             else drawCircle(MoveDot, cell * 0.44f, c, style = Stroke(cell * 0.1f))
         }
 
-        for ((s, piece) in motion.fading) drawPiece(art.getValue(piece), center(s) * cell, cell, alpha = 1 - t)
+        for ((s, piece) in motion.fading) drawPiece(art.getValue(piece), center(s, flipped) * cell, cell, alpha = 1 - t)
         for (s in 0..63) {
             val p = position.board[s]
-            if (p != '.' && s != dragFrom && s !in motion.covered) drawPiece(art.getValue(p), center(s) * cell, cell)
+            if (p != '.' && s != dragFrom && s !in motion.covered) drawPiece(art.getValue(p), center(s, flipped) * cell, cell)
         }
         for (f in motion.flights) {
             if (f.square == dragFrom) continue
             drawPiece(art.getValue(f.piece), lerp(f.start, f.end, t) * cell, cell * (f.scale + (1 - f.scale) * t))
         }
-        for (a in arrows) drawArrow(a, cell)
+        for (a in arrows) drawArrow(a, cell, flipped)
         if (mark != null && badge.value > 0f) drawBadge(mark, corner(mark.square), cell, badge.value)
 
         // Restart under a held piece (second finger) can empty its square.
         if (dragging && position.board[dragFrom] != '.') {
             val l = lift.value
-            val over = squareAt(dragAt, size.width)
+            val over = squareAt(dragAt, size.width, flipped)
             if (over >= 0) drawCircle(HoverRing, cell * l, corner(over) + Offset(cell / 2, cell / 2))
             val held = heldCenter(cell, l) * cell
             val big = cell * (1 + (LiftedScale - 1) * l)
@@ -258,7 +266,7 @@ fun Board(
         }
     }
     val moved = lastMove?.let { setOf(Position.sq(it, 0), Position.sq(it, 2)) }.orEmpty()
-    SquaresForScreenReaders(position, selected, targets, moved, setOf(hintFrom, hintTo), interactive, tap, pick)
+    SquaresForScreenReaders(position, selected, targets, moved, setOf(hintFrom, hintTo), interactive, flipped, tap, pick)
     }
 }
 
@@ -271,16 +279,17 @@ private fun SquaresForScreenReaders(
     moved: Set<Int>,
     hinted: Set<Int>,
     interactive: Boolean,
+    flipped: Boolean,
     tap: (Int) -> Unit,
     pick: (Int) -> Boolean,
 ) {
     Column(Modifier.fillMaxSize()) {
-        for (rank in 7 downTo 0) Row(Modifier.fillMaxWidth().weight(1f)) {
-            for (file in 0..7) {
-                val s = rank * 8 + file
+        for (row in 0..7) Row(Modifier.fillMaxWidth().weight(1f)) {
+            for (col in 0..7) {
+                val s = squareOnScreen(col, row, flipped)
                 Box(
                     Modifier.weight(1f).fillMaxSize().clearAndSetSemantics {
-                        contentDescription = "${'a' + file}${rank + 1}, ${pieceName(position.board[s])}"
+                        contentDescription = "${'a' + s % 8}${s / 8 + 1}, ${pieceName(position.board[s])}"
                         // Everything the eye gets from colour: selection, legal targets, the last move and hints.
                         listOfNotNull(
                             "selected".takeIf { s == selected },
@@ -302,9 +311,9 @@ private fun pieceName(c: Char) = if (c == '.') "empty" else {
     "$side $name"
 }
 
-private fun DrawScope.drawArrow(a: Arrow, cell: Float) {
-    val from = center(a.from) * cell
-    val to = center(a.to) * cell
+private fun DrawScope.drawArrow(a: Arrow, cell: Float, flipped: Boolean) {
+    val from = center(a.from, flipped) * cell
+    val to = center(a.to, flipped) * cell
     val along = (to - from) / (to - from).getDistance()
     val across = Offset(-along.y, along.x)
     val neck = to - along * (cell * 0.42f)
@@ -349,8 +358,8 @@ private fun DrawScope.drawBadge(mark: Mark, corner: Offset, cell: Float, pop: Fl
 }
 
 /** The square at `p` on a board `width` wide, or -1 off the board. */
-private fun squareAt(p: Offset, width: Float): Int {
+private fun squareAt(p: Offset, width: Float, flipped: Boolean): Int {
     if (p.x !in 0f..<width || p.y !in 0f..<width) return -1
     val cell = width / 8f
-    return (7 - (p.y / cell).toInt()) * 8 + (p.x / cell).toInt()
+    return squareOnScreen((p.x / cell).toInt(), (p.y / cell).toInt(), flipped)
 }

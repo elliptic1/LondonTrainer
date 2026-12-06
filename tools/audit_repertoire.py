@@ -1,17 +1,38 @@
 """Independently validate generated moves and explanations with python-chess."""
+import argparse
 import collections
 import json
 from pathlib import Path
 import re
 import chess
 
-root = Path(__file__).resolve().parent.parent
-rep = json.loads((root / 'app/src/main/assets/repertoire.json').read_text())
+parser = argparse.ArgumentParser()
+parser.add_argument('--opening', default='london')
+parser.add_argument('--tree', type=Path, help='check a candidate tree instead of the registered asset')
+args = parser.parse_args()
+folder = Path(__file__).resolve().parent.parent / 'app/src/main/assets/openings' / args.opening
+manifest = json.loads((folder / 'opening.json').read_text())
+rep = json.loads((args.tree or folder / manifest['tree']).read_text())
+is_london = args.opening == 'london'
+player = chess.WHITE if manifest['side'] == 'white' else chess.BLACK
+first = rep.get('first', [])
+assert bool(first) == (player == chess.BLACK), 'tree first moves do not match the opening side'
 nodes = rep['nodes']
 boards = [None] * len(nodes)
-boards[0] = chess.Board()
 odds = [0.0] * len(nodes)
-odds[0] = 1.0
+if first:
+    total = sum(r[2] for r in first)
+    for u, san, weight, child in first:
+        b = chess.Board()
+        move = chess.Move.from_uci(u)
+        assert move in b.legal_moves and b.san(move) == san, ('invalid first move', u)
+        assert weight > 0 and boards[child] is None, ('bad first edge', child, weight)
+        b.push(move)
+        boards[child] = b
+        odds[child] = weight / total
+else:
+    boards[0] = chess.Board()
+    odds[0] = 1.0
 ends = castles = winning_ends = 0
 end_reasons = collections.Counter()
 answers = collections.defaultdict(set)
@@ -75,7 +96,7 @@ for i, n in enumerate(nodes):
     assert b is not None, ('unreachable', i)
     answers[b.epd()].add(n['u'])
     move = chess.Move.from_uci(n['u'])
-    assert move in b.legal_moves, ('illegal White move', i, n['u'])
+    assert b.turn == player and move in b.legal_moves, ('illegal player move', i, n['u'])
     assert b.san(move) == n['s'], ('wrong SAN', i)
     for u in n.get('a', []):
         assert chess.Move.from_uci(u) in b.legal_moves, ('illegal alternative', i, u)
@@ -87,40 +108,52 @@ for i, n in enumerate(nodes):
             answer = chess.Move.from_uci(punishment)
             assert answer in after.legal_moves and after.san(answer) == san, ('invalid punishment', i, u)
     if n.get('h'):
-        passed = b.copy(); passed.turn = chess.BLACK; passed.ep_square = None
+        passed = b.copy(); passed.turn = not player; passed.ep_square = None
         threat = chess.Move.from_uci(n['h'][1])
         assert threat in passed.legal_moves and passed.san(threat) == n['h'][0], ('invalid threat', i)
     assert 'most accurate move' not in n['w'], ('filler', i)
-    check_text(i, b, n, move)
+    if is_london:
+        check_text(i, b, n, move)
     after = b.copy(); after.push(move)
     if not n['b']:
         ends += 1
         replay = chess.Board(); castled = False
         for m in after.move_stack:
-            castled |= replay.turn == chess.WHITE and replay.is_castling(m); replay.push(m)
+            castled |= replay.turn == player and replay.is_castling(m); replay.push(m)
         castles += castled
         terminal_odds += odds[i]
-        reason = 'castled' if castled else 'move limit' if (len(after.move_stack) + 1) // 2 == rep.get('engine', {}).get('max_white_moves', 24) else 'game over' if after.is_game_over() else 'decisive advantage'
+        count = (len(after.move_stack) + int(player == chess.WHITE)) // 2
+        engine = rep.get('engine', {})
+        limit = engine.get('max_moves', engine.get('max_white_moves', 24))
+        reason = ('castled' if castled else 'move limit' if count == limit else 'game over' if after.is_game_over()
+                  else 'curated endpoint' if rep.get('source', {}).get('kind') == 'curated' else 'decisive advantage')
         end_reasons[reason] += 1
         castle_odds += odds[i] if castled else 0
-        max_white_moves = max(max_white_moves, (len(after.move_stack) + 1) // 2)
+        max_white_moves = max(max_white_moves, count)
     total = sum(r[2] for r in n['b'])
     for u, san, weight, child in n['b']:
         reply = chess.Move.from_uci(u)
-        assert reply in after.legal_moves and after.san(reply) == san, ('invalid Black move', i, u)
+        assert reply in after.legal_moves and after.san(reply) == san, ('invalid opponent move', i, u)
         assert child > i and weight > 0, ('bad edge', i, child, weight)
         nxt = after.copy(); nxt.push(reply)
         if boards[child] is None: boards[child] = nxt
         else: assert boards[child]._transposition_key() == nxt._transposition_key(), ('inconsistent transposition', child)
         odds[child] += odds[i] * weight / total
 for group in rep['groups']:
-    i = 0
+    i = None if first else 0
     for move in group['p']:
-        i = next(r[3] for r in nodes[i]['b'] if r[0] == move)
+        i = next(r[3] for r in (first if i is None else nodes[i]['b']) if r[0] == move)
+for trap in manifest['guide'].get('traps', []):
+    b = chess.Board()
+    for u, san in trap['line']:
+        move = chess.Move.from_uci(u)
+        assert move in b.legal_moves and b.san(move) == san, ('invalid trap move', trap['title'], u)
+        b.push(move)
 assert abs(terminal_odds - 1) < 1e-8, terminal_odds
-assert castle_odds > .9, castle_odds
+if is_london:
+    assert castle_odds > .9, castle_odds
 print(json.dumps({'positions': len(nodes), 'unique_positions': len({b.epd() for b in boards}),
                   'terminal_nodes': ends, 'castled_terminal_nodes': castles,
-                  'weighted_castling_share': castle_odds, 'max_white_moves': max_white_moves,
+                  'weighted_castling_share': castle_odds, ('max_white_moves' if is_london else 'max_player_moves'): max_white_moves,
                   'end_reasons': dict(end_reasons), 'positions_with_multiple_answers': sum(len(v)>1 for v in answers.values()),
                   'explanations': dict(collections.Counter(n['t'] for n in nodes))}, indent=2))

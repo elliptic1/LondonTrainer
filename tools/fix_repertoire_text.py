@@ -13,7 +13,7 @@ from pathlib import Path
 import chess, chess.engine
 
 HERE = Path(__file__).resolve().parent
-REP = HERE.parent / 'app/src/main/assets/repertoire.json'
+REP = HERE.parent / 'app/src/main/assets/openings/london/repertoire.json'
 spec = importlib.util.spec_from_file_location('gen_repertoire', HERE / 'gen_repertoire.py')
 gen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gen)

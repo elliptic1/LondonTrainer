@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -43,10 +44,12 @@ fun DrillScreen(drill: Drill, colors: BoardColors, due: Int, onBack: () -> Unit,
         }
     }
     val board = @Composable { modifier: Modifier -> TrainerBoard(drill, colors, selected, { selected = it }, modifier) }
-    val strips = @Composable { black: Boolean ->
-        val thinking = drill.phase == Phase.Black
-        if (black) PlayerStrip(R.drawable.piece_bk, "Black", if (thinking) "Thinking…" else "", true)
-        else PlayerStrip(R.drawable.piece_wk, "You", if (drill.moving) "Your move" else "", false)
+    // The opponent across the board, you below it, each with the king of the side they play.
+    val strips = @Composable { opponent: Boolean ->
+        val side = if (opponent) drill.opening.opponent else drill.opening.side
+        val king = if (side == Side.White) R.drawable.piece_wk else R.drawable.piece_bk
+        if (opponent) PlayerStrip(king, side.label, if (drill.phase == Phase.Black) "Thinking…" else "", side == Side.Black)
+        else PlayerStrip(king, "You", if (drill.moving) "Your move" else "", side == Side.Black)
     }
     val coach = @Composable { modifier: Modifier ->
         Box(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { Coach(summary(drill, due)) }
@@ -60,7 +63,7 @@ fun DrillScreen(drill: Drill, colors: BoardColors, due: Int, onBack: () -> Unit,
                 Box(Modifier.fillMaxHeight().width(side), contentAlignment = Alignment.Center) { board(Modifier.size(side)) }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     DrillHeader(drill, onBack)
-                    PlanRow(drill.played)
+                    PlanRow(drill.played, drill.opening.plan)
                     coach(Modifier.weight(1f))
                     Controls(drill, due, onRestart, onReview, onNextLine, onBack)
                 }
@@ -75,7 +78,7 @@ fun DrillScreen(drill: Drill, colors: BoardColors, due: Int, onBack: () -> Unit,
                     if (roomy) strips(true)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(side)) }
                     if (roomy) strips(false)
-                    PlanRow(drill.played)
+                    PlanRow(drill.played, drill.opening.plan)
                     coach(Modifier.weight(1f))
                 }
                 Controls(drill, due, onRestart, onReview, onNextLine, onBack)
@@ -89,18 +92,19 @@ private fun TrainerBoard(drill: Drill, colors: BoardColors, selected: Int, selec
     val position = drill.shown
     val legal = remember(position) { position.legalMoves() }
     fun moveTo(square: Int) = legal.firstOrNull { selected >= 0 && Position.sq(it, 0) == selected && Position.sq(it, 2) == square }
-    val node = drill.node
     Board(
         position = position,
         selected = selected,
         targets = if (selected >= 0) legal.filter { Position.sq(it, 0) == selected }.map { Position.sq(it, 2) } else emptyList(),
         lastMove = drill.shownLast,
-        hintFrom = if (drill.hints >= 1 && drill.moving) Position.sq(node.uci, 0) else -1,
-        hintTo = if (drill.hints >= 2 && drill.moving) Position.sq(node.uci, 2) else -1,
+        // drill.node only while it's your move: before the opponent's first move there's no node yet.
+        hintFrom = if (drill.hints >= 1 && drill.moving) Position.sq(drill.node.uci, 0) else -1,
+        hintTo = if (drill.hints >= 2 && drill.moving) Position.sq(drill.node.uci, 2) else -1,
         mark = drill.mark.takeIf { drill.phase != Phase.Done || !drill.reviewable },
         arrows = drill.arrows,
         colors = colors,
         modifier = modifier,
+        flipped = drill.opening.side.boardFlipped,
         onTap = { square ->
             if (!drill.moving) return@Board
             val move = moveTo(square)
@@ -108,7 +112,7 @@ private fun TrainerBoard(drill: Drill, colors: BoardColors, selected: Int, selec
             if (move != null) drill.tryMove(move)
         },
         onPick = { square ->
-            val movable = drill.moving && position.board[square].let { it != '.' && it.isUpperCase() }
+            val movable = drill.moving && position.board[square].let { it != '.' && it.isUpperCase() == drill.playsWhite }
             if (movable) select(square)
             movable
         },
@@ -179,7 +183,22 @@ private fun DrillHeader(drill: Drill, onBack: () -> Unit) {
     LaunchedEffect(moves.size) { scroll.animateScrollTo(scroll.maxValue, tween(160)) }
     Row(Modifier.fillMaxWidth().height(HeaderHeight).background(Palette.Panel).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconTap(R.drawable.ic_back, "Back to home", onClick = onBack)
-        if (moves.isEmpty()) Text(drill.session.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (moves.isNotEmpty()) Text(
+            drill.opening.short,
+            color = Palette.Muted,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 112.dp).padding(end = 6.dp),
+        )
+        if (moves.isEmpty()) Text(
+            "${drill.opening.short} · ${drill.session.title}",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         else Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
             moves.forEachIndexed { i, step ->
                 if (i % 2 == 0) Text("${i / 2 + 1}.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
@@ -213,11 +232,11 @@ private fun PlayerStrip(piece: Int, name: String, status: String, muted: Boolean
 }
 
 @Composable
-private fun PlanRow(played: Set<String>) {
+private fun PlanRow(played: Set<String>, plan: List<PlanMove>) {
     Row(Modifier.fillMaxWidth().height(PlanHeight).padding(10.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        PLAN.forEach { (uci, label) ->
-            val queenside = uci == "e1g1" && "e1c1" in played
-            val on = uci in played || queenside
+        plan.forEach { m ->
+            val queenside = longCastle(m)?.let { it in played } == true
+            val on = m.uci in played || queenside
             val fill by animateColorAsState(if (on) Palette.Green else Palette.Raised, tween(160))
             Box(
                 Modifier.weight(1f).fillMaxHeight().background(fill, RoundedCornerShape(5.dp))
@@ -226,7 +245,7 @@ private fun PlanRow(played: Set<String>) {
             ) {
                 // Grows with the font size until the chip is full, then shrinks to fit instead of clipping.
                 BasicText(
-                    if (queenside) "O-O-O" else label,
+                    if (queenside) "O-O-O" else m.label,
                     style = TextStyle(color = if (on) Palette.Text else Palette.Muted, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
                     maxLines = 1,
                     autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),

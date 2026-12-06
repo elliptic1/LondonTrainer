@@ -39,12 +39,16 @@ fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ProgressScreen(rep: Repertoire, memory: Memory, today: Long, onDrill: (List<Int>) -> Unit, onBack: () -> Unit) {
-    val stats = remember(memory.cards, today) { stats(rep, memory.cards, today) }
-    val weak = remember(memory.cards) { weakSpots(rep, memory.cards) }
+fun ProgressScreen(course: Course, today: Long, picker: @Composable () -> Unit, onDrill: (List<Int>) -> Unit, onBack: () -> Unit) {
+    val rep = course.rep
+    val memory = course.memory
+    val stats = remember(rep, memory.cards, today) { stats(rep, memory.cards, today) }
+    val weak = remember(rep, memory.cards) { weakSpots(rep, memory.cards) }
     Page {
         ScreenHeader("Your progress", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(10.dp))
+            picker()
             Spacer(Modifier.height(12.dp))
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile("${stats.seen}", "positions met", Modifier.weight(1f))

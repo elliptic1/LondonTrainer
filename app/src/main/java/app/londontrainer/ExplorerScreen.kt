@@ -20,23 +20,37 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /**
- * Browse the repertoire without being tested: White's move and why, then Black's replies by how often
- * they're played. Practice from any point, with Black's moves so far fixed.
+ * Browse the repertoire without being tested: your move and why, then the opponent's replies by how often
+ * they're played. Practice from any point, with the opponent's moves so far fixed.
  */
 @Composable
-fun ExplorerScreen(rep: Repertoire, memory: Memory, today: Long, colors: BoardColors, onPractice: (List<String>) -> Unit, onBack: () -> Unit) {
-    var prefix by remember { mutableStateOf(emptyList<String>()) }
-    val id = remember(prefix) { rep.entry(prefix) }
-    val node = rep.nodes[id]
-    val plies = remember(prefix) { explorePlies(rep, prefix) }
-    val ready = remember(memory.cards) { memory.readiness(rep) }
+fun ExplorerScreen(
+    course: Course,
+    today: Long,
+    colors: BoardColors,
+    picker: @Composable () -> Unit,
+    onPractice: (List<String>) -> Unit,
+    onBack: () -> Unit,
+) {
+    val opening = course.opening
+    val rep = course.rep
+    val memory = course.memory
+    val origin = remember(rep) { exploreOrigin(rep) }
+    var prefix by remember(rep) { mutableStateOf(origin) }
+    val id = remember(rep, prefix) { rep.entry(prefix) }
+    val atNode = id != Repertoire.Before
+    val plies = remember(rep, prefix) { explorePlies(rep, prefix) }
+    val ready = remember(rep, memory.cards) { memory.readiness(rep) }
     val scroll = rememberScrollState()
+    val them = opening.opponent.label.uppercase()
     LaunchedEffect(prefix) { scroll.scrollTo(0) }
-    BackHandler(prefix.isNotEmpty()) { prefix = prefix.dropLast(1) }
+    BackHandler(prefix.size > origin.size) { prefix = prefix.dropLast(1) }
 
     Page {
         ScreenHeader("Explore lines", onBack)
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(10.dp))
+            picker()
             Spacer(Modifier.height(10.dp))
             Text(
                 if (plies.isEmpty()) "Starting position" else moveText(plies),
@@ -52,24 +66,29 @@ fun ExplorerScreen(rep: Repertoire, memory: Memory, today: Long, colors: BoardCo
                     hintFrom = -1,
                     hintTo = -1,
                     mark = null,
-                    arrows = listOf(Arrow(Position.sq(node.uci, 0), Position.sq(node.uci, 2), Palette.Blue)),
+                    arrows = if (atNode) rep.nodes[id].uci.let { listOf(Arrow(Position.sq(it, 0), Position.sq(it, 2), Palette.Blue)) } else emptyList(),
                     colors = colors,
                     modifier = Modifier.widthIn(max = 340.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)),
+                    flipped = opening.side.boardFlipped,
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Column(Modifier.fillMaxWidth().background(Palette.Panel, RoundedCornerShape(10.dp)).padding(12.dp).semantics(mergeDescendants = true) {}) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("You play ${plies.size / 2 + 1}.${node.san}", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(status(memory.cards[rep.keys[id]], today), color = Palette.Green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (atNode) {
+                val node = rep.nodes[id]
+                Column(Modifier.fillMaxWidth().background(Palette.Panel, RoundedCornerShape(10.dp)).padding(12.dp).semantics(mergeDescendants = true) {}) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("You play ${playerMoveLabel(plies, node.san)}", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(status(memory.cards[rep.keys[id]], today), color = Palette.Green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(node.why, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(node.why, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
             }
-            val options = remember(id) { branches(node) }
-            SectionTitle(if (options.isEmpty()) "END OF THE LINE" else "BLACK'S REPLIES")
+            val options = remember(rep, id) { branches(rep.repliesAt(id)) }
+            SectionTitle(if (options.isEmpty()) "END OF THE LINE" else if (atNode) "$them'S REPLIES" else "$them'S FIRST MOVES")
             if (options.isEmpty()) Text("The trainer's line stops here. Practice it to play the whole line from the start.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
             options.forEach { b ->
+                val label = replyLabel(plies, atNode, b.reply)
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button, onClickLabel = "Explore ${b.reply.san}") { prefix = prefix + b.reply.uci }
@@ -77,8 +96,8 @@ fun ExplorerScreen(rep: Repertoire, memory: Memory, today: Long, colors: BoardCo
                         .semantics(mergeDescendants = true) {},
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("…${b.reply.san}", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
-                        Text("${percentLabel(b.share)} of games", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 72.dp).padding(end = 8.dp))
+                        Text("${percentLabel(b.share)} of training replies", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Text("${(ready[b.reply.next] * 100).roundToInt()}% known", color = Palette.Muted, fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(6.dp))
@@ -92,8 +111,8 @@ fun ExplorerScreen(rep: Repertoire, memory: Memory, today: Long, colors: BoardCo
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (prefix.isNotEmpty()) SecondaryButton("Back a move", Modifier.weight(1f)) { prefix = prefix.dropLast(1) }
-            PrimaryButton(if (prefix.isEmpty()) "Practice" else "Practice this line", Modifier.weight(1f)) { onPractice(prefix) }
+            if (prefix.size > origin.size) SecondaryButton("Back a move", Modifier.weight(1f)) { prefix = prefix.dropLast(1) }
+            PrimaryButton(if (prefix.size > origin.size) "Practice this line" else "Practice", Modifier.weight(1f)) { onPractice(prefix) }
         }
     }
 }

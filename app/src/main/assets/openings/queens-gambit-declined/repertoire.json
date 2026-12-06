@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "nodes": [
+    {
+      "u": "d7d5",
+      "s": "d5",
+      "t": "plan",
+      "w": "Claim d5 before White takes more space in the center.",
+      "b": [
+        [
+          "c2c4",
+          "c4",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "u": "e7e6",
+      "s": "e6",
+      "t": "plan",
+      "w": "Support d5 and open a diagonal for your king’s bishop.",
+      "b": [
+        [
+          "b1c3",
+          "Nc3",
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "u": "g8f6",
+      "s": "Nf6",
+      "t": "plan",
+      "w": "Develop a knight that reinforces d5.",
+      "b": [
+        [
+          "c1g5",
+          "Bg5",
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "u": "f8e7",
+      "s": "Be7",
+      "t": "plan",
+      "w": "Break the pin on the f6 knight and prepare to castle.",
+      "b": [
+        [
+          "e2e3",
+          "e3",
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "u": "e8g8",
+      "s": "O-O",
+      "t": "plan",
+      "w": "Secure your king before resolving the central tension.",
+      "b": [
+        [
+          "g1f3",
+          "Nf3",
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "u": "b8d7",
+      "s": "Nbd7",
+      "t": "plan",
+      "w": "Develop the other knight and add support to f6.",
+      "b": []
+    }
+  ],
+  "groups": [
+    {
+      "n": "Orthodox Variation",
+      "d": "Support d5 and meet Bg5 with ...Be7 before castling.",
+      "p": [
+        "d2d4",
+        "c2c4",
+        "b1c3",
+        "c1g5",
+        "e2e3",
+        "g1f3"
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Orthodox Variation line. Weights select training moves."
+  },
+  "first": [
+    [
+      "d2d4",
+      "d4",
+      1,
+      0
+    ]
+  ]
+}

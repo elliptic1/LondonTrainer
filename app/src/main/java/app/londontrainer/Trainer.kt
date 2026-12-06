@@ -25,12 +25,22 @@ class Group(val name: String, val blurb: String, val prefix: List<String>)
 
 class Ply(val uci: String, val san: String, val why: String?)
 
-class Repertoire(val nodes: List<Node>, val groups: List<Group>) {
+/**
+ * A move tree. Each node is a position with the player to move. With White the first node is the starting
+ * position; with Black, `first` holds the opponent's opening moves and the nodes they lead to.
+ */
+class Repertoire(val nodes: List<Node>, val groups: List<Group>, val first: List<Reply> = emptyList()) {
+    val playsWhite get() = first.isEmpty()
+
+    /** Where a line starts: node 0 with White, [Before] (the opponent's first move to come) with Black. */
+    val start get() = if (playsWhite) 0 else Before
+
     private val parent = IntArray(nodes.size) { -1 }
     private val before = arrayOfNulls<Position>(nodes.size)
 
     init {
-        before[0] = Position.start()
+        if (playsWhite) before[0] = Position.start()
+        for (r in first) if (before[r.next] == null) before[r.next] = Position.start().play(r.uci)
         // Generated breadth-first, so children always have higher ids than parents.
         for (i in nodes.indices) {
             val after = before[i]!!.play(nodes[i].uci)
@@ -49,9 +59,12 @@ class Repertoire(val nodes: List<Node>, val groups: List<Group>) {
     /** Average moves of a line that exist from each node on: the most a player could know. */
     val fullDepth = movesKnown(nodes) { true }
 
-    fun positionAt(id: Int) = before[id]!!
+    fun positionAt(id: Int) = if (id == Before) Position.start() else before[id]!!
 
-    /** The moves that lead to `id`, ending with Black's move into it. */
+    /** The opponent's choices after the player's move at `id`; at [Before], their first moves. */
+    fun repliesAt(id: Int) = if (id == Before) first else nodes[id].replies
+
+    /** The moves that lead to `id`, from the starting position, ending with the opponent's move into it. */
     fun path(id: Int): List<Ply> {
         val out = ArrayDeque<Ply>()
         var n = id
@@ -62,17 +75,35 @@ class Repertoire(val nodes: List<Node>, val groups: List<Group>) {
             out.addFirst(Ply(nodes[p].uci, nodes[p].san, nodes[p].why))
             n = p
         }
+        first.firstOrNull { it.next == n }?.let { out.addFirst(Ply(it.uci, it.san, null)) }
         return out
     }
 
-    /** The node after Black has played `prefix`, each answered by the repertoire. */
-    fun entry(prefix: List<String>) = prefix.fold(0) { id, move -> nodes[id].replies.first { it.uci == move }.next }
+    /** The node after the opponent has played `prefix`, each move answered by the repertoire. */
+    fun entry(prefix: List<String>) = prefix.fold(start) { id, move -> repliesAt(id).first { it.uci == move }.next }
+
+    /** A per-node figure for the whole tree: node 0's with White, with Black averaged over the opponent's first moves. */
+    fun overall(values: DoubleArray): Double {
+        if (playsWhite) return values[0]
+        val total = first.sumOf { it.weight }
+        return if (total == 0) 0.0 else first.sumOf { it.weight * values[it.next] } / total
+    }
+
+    companion object {
+        /** Not a node: the starting position of a tree played as Black, with the opponent to move. */
+        const val Before = -1
+    }
 }
 
-fun parseRepertoire(json: String): Repertoire {
+fun parseRepertoire(json: String, allowLegacyFormat: Boolean = true): Repertoire {
     val root = JSONObject(json)
+    require((allowLegacyFormat && !root.has("format")) || root.getInt("format") == OpeningFormat) {
+        "Unsupported repertoire format"
+    }
     val nodes = root.getJSONArray("nodes")
     val groups = root.getJSONArray("groups")
+    val first = root.optJSONArray("first")
+    require(nodes.length() > 0) { "Empty repertoire" }
     return Repertoire(
         List(nodes.length()) { i ->
             val n = nodes.getJSONObject(i)
@@ -102,6 +133,10 @@ fun parseRepertoire(json: String): Repertoire {
             val prefix = g.getJSONArray("p")
             Group(g.getString("n"), g.getString("d"), List(prefix.length()) { prefix.getString(it) })
         },
+        List(first?.length() ?: 0) {
+            val r = first!!.getJSONArray(it)
+            Reply(r.getString(0), r.getString(1), r.getInt(2), r.getInt(3))
+        },
     )
 }
 
@@ -109,7 +144,11 @@ fun parseRepertoire(json: String): Repertoire {
  * Picks Black's reply: as often as real players choose it, but steered toward positions that are
  * due for review, then ones you haven't met.
  */
-fun chooseReply(nodes: List<Node>, node: Node, due: (Int) -> Boolean, new: (Int) -> Boolean, rng: Random = Random): Reply {
+fun chooseReply(nodes: List<Node>, node: Node, due: (Int) -> Boolean, new: (Int) -> Boolean, rng: Random = Random) =
+    chooseReply(nodes, node.replies, due, new, rng)
+
+/** The same choice among any of the opponent's options, such as their first moves when the player has Black. */
+fun chooseReply(nodes: List<Node>, replies: List<Reply>, due: (Int) -> Boolean, new: (Int) -> Boolean, rng: Random = Random): Reply {
     val reachesDue = BooleanArray(nodes.size)
     val reachesNew = BooleanArray(nodes.size)
     for (i in nodes.indices.reversed()) {
@@ -117,8 +156,8 @@ fun chooseReply(nodes: List<Node>, node: Node, due: (Int) -> Boolean, new: (Int)
         reachesNew[i] = new(i) || nodes[i].replies.any { reachesNew[it.next] }
     }
     fun weight(r: Reply) = r.weight * if (reachesDue[r.next]) 20 else if (reachesNew[r.next]) 3 else 1
-    var roll = rng.nextInt(node.replies.sumOf { weight(it) })
-    return node.replies.first { r -> (roll - weight(r)).also { roll = it } < 0 }
+    var roll = rng.nextInt(replies.sumOf { weight(it) })
+    return replies.first { r -> (roll - weight(r)).also { roll = it } < 0 }
 }
 
 /** How many moves of a typical line, from each node on, are known before the first gap. */
@@ -142,36 +181,33 @@ sealed interface Attempt {
     data class Wrong(val text: String, val punish: String? = null) : Attempt
 }
 
-/** `piece` is the moving piece (e.g. 'Q'); a queen on c1 going to f4 is not the plan's Bf4. Null skips that check. */
-fun judge(node: Node, move: String, piece: Char? = null): Attempt {
+/**
+ * `piece` is the moving piece as it stands on the board (e.g. 'Q', or 'q' for Black); a queen on c1 going to f4
+ * is not the plan's Bf4. Null skips that check. The opening supplies the setup and how to name the opponent.
+ */
+fun judge(node: Node, move: String, piece: Char?, opening: Opening): Attempt {
     if (move == node.uci) return Attempt.Correct
-    val planPiece = piece == null || PLAN_PIECE[move] == piece
+    val planPiece = piece == null || opening.planPiece[move] == piece
     node.rejected[move]?.let { r ->
         val pawns = "%.1f".format(r.loss / 100.0)
         val lead = if (planPiece) "Normally the plan, but not now" else "Not here"
         return Attempt.Wrong(
-            if (r.san != null) "$lead: Black answers ...${r.san} costing about $pawns pawns compared with the right move."
+            if (r.san != null) "$lead: ${opening.opponent.label} answers ${opening.opponentMove(r.san)} costing about $pawns pawns compared with the right move."
             else "$lead: it costs about $pawns pawns.",
             r.uci,
         )
     }
-    PLAN.firstOrNull { it.first == move && planPiece }?.let { (_, label) ->
+    opening.plan.firstOrNull { it.uci == move && planPiece }?.let { step ->
         return Attempt.Close(
-            when {
-                move == "e2e3" && node.uci == "c1f4" -> "e3 is part of the setup, but it would shut your bishop in. Get Bf4 out first."
-                node.tag == "plan" -> "$label is part of the setup, but ${node.san} comes first here."
-                else -> "$label is part of the setup, but something needs your attention first."
+            opening.orderNotes.firstOrNull { it.played == move && it.expected == node.uci }?.text ?: when {
+                node.tag == "plan" -> "${step.label} is part of the setup, but ${node.san} comes first here."
+                else -> "${step.label} is part of the setup, but something needs your attention first."
             },
         )
     }
-    if (move in node.alternatives) return Attempt.Close("Playable, but it's not the London move here. Stick to the recipe.")
+    if (move in node.alternatives) return Attempt.Close("Playable, but it's not the ${opening.short} move here. Stick to the recipe.")
     return Attempt.Wrong("That's not part of the plan here. What does the setup still need, and is anything under attack?")
 }
-
-val PLAN = listOf("d2d4" to "d4", "c1f4" to "Bf4", "e2e3" to "e3", "g1f3" to "Nf3", "c2c3" to "c3", "b1d2" to "Nbd2", "f1d3" to "Bd3", "e1g1" to "O-O")
-
-/** The piece each setup move is made with, as it appears on the board. */
-val PLAN_PIECE = mapOf("d2d4" to 'P', "c1f4" to 'B', "e2e3" to 'P', "g1f3" to 'N', "c2c3" to 'P', "b1d2" to 'N', "f1d3" to 'B', "e1g1" to 'K', "e1c1" to 'K')
 
 /** A gap anywhere on a path makes that whole line unready. */
 fun lineReadiness(nodes: List<Node>, known: (Int) -> Boolean): DoubleArray {

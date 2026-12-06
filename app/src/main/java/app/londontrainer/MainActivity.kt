@@ -39,12 +39,16 @@ private val ScreenSaver = Saver<Screen, String>(
     restore = { when (it) { "guide" -> Screen.Guide; "settings" -> Screen.Settings; "progress" -> Screen.Progress; "explore" -> Screen.Explore; else -> Screen.Home } },
 )
 
+/** Intent extra naming the opening a review reminder belongs to. */
+const val OpeningExtra = "opening"
+
 class MainActivity : ComponentActivity() {
     private val today = mutableLongStateOf(epochDay())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Reminders(applicationContext).reschedule()
+        // Only a fresh launch: a recreated activity keeps whatever was picked since.
+        val requested = if (savedInstanceState == null) intent.getStringExtra(OpeningExtra) else null
         // No enableEdgeToEdge(): it calls the system-bar color APIs Android 15 deprecated. Targeting 35+,
         // the system draws edge to edge by itself and every screen pads by WindowInsets.safeDrawing;
         // older versions keep classic opaque bars (status bar color = colorPrimaryDark in the theme).
@@ -63,13 +67,14 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize()) {
                     val app by produceState<App?>(null) {
-                        value = withContext(Dispatchers.IO) { App.get(ctx) }
-                    }
-                    if (app == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = Palette.Green)
+                        value = withContext(Dispatchers.IO) { App.get(ctx) }.also { app ->
+                            val context = ctx.applicationContext
+                            app.openings.all.forEach { Reminders(context, it.id).reschedule(it in app.offered) }
+                            requested?.let(app.openings::byId)?.let(app::select)
                         }
-                    } else app?.let { Root(it, today.longValue) }
+                    }
+                    val loaded = app
+                    if (loaded == null) Loading() else Root(loaded, today.longValue)
                 }
             }
         }
@@ -82,16 +87,30 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun Loading() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = Palette.Green)
+    }
+}
+
+@Composable
 private fun Root(app: App, today: Long) {
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
-    val due = remember(app.memory.cards, today) { app.memory.dueIds(app.rep, today) }
+    val opening = app.opening
+    // Each opening's tree loads once, off the main thread; going back to one already loaded is instant.
+    val loading by produceState(app.loaded(opening), opening) {
+        value = app.loaded(opening) ?: withContext(Dispatchers.IO) { app.course(opening) }
+    }
+    val course = app.loaded(opening) ?: loading?.takeIf { it.opening == opening } ?: return Loading()
+    val due = remember(course, course.memory.cards, today) { course.memory.dueIds(course.rep, today) }
+    val picker = @Composable { OpeningPicker(course.opening, app.offered, app::select) }
 
     fun start(session: Session) {
         app.analytics.lessonStart(session)
         var taught = 0
         lateinit var drill: Drill
         // The drill's sound cues double as its analytics hooks; a move copied from a teaching arrow isn't an answer.
-        drill = Drill(app.rep, app.memory, session, app.settings.teach, today, fx = { fx ->
+        drill = Drill(course, session, app.settings.teach, today, fx = { fx ->
             app.play(fx)
             when (fx) {
                 Fx.Right -> if (drill.learned == taught) app.analytics.quizAnswer(true, hinted = drill.hints > 0) else taught = drill.learned
@@ -112,7 +131,7 @@ private fun Root(app: App, today: Long) {
     Crossfade(screen, animationSpec = tween(140), label = "screen") { shown ->
         when (shown) {
             Screen.Home -> HomeScreen(
-                app.rep, app.memory, today, due.size,
+                course, app.offered, app::select, today, due.size,
                 onReview = ::review,
                 onLine = { start(it?.let { g -> Session.Line(g.name, g.prefix) } ?: Session.Line()) },
                 onGuide = { screen = Screen.Guide },
@@ -120,13 +139,13 @@ private fun Root(app: App, today: Long) {
                 onProgress = { screen = Screen.Progress },
                 onExplore = { screen = Screen.Explore },
             )
-            Screen.Progress -> ProgressScreen(app.rep, app.memory, today, onDrill = { start(Session.Review(it, "Weak spots")) }) { screen = Screen.Home }
+            Screen.Progress -> ProgressScreen(course, today, picker, onDrill = { start(Session.Review(it, "Weak spots")) }) { screen = Screen.Home }
             Screen.Explore -> ExplorerScreen(
-                app.rep, app.memory, today, BoardThemes[app.settings.board],
-                onPractice = { start(Session.Line(practiceTitle(app.rep, it), it)) },
+                course, today, BoardThemes[app.settings.board], picker,
+                onPractice = { start(Session.Line(practiceTitle(course.rep, it), it)) },
             ) { screen = Screen.Home }
-            Screen.Guide -> GuideScreen(app.rep, BoardThemes[app.settings.board]) { screen = Screen.Home }
-            Screen.Settings -> SettingsScreen(app.settings, app.memory) { screen = Screen.Home }
+            Screen.Guide -> GuideScreen(course, BoardThemes[app.settings.board]) { screen = Screen.Home }
+            Screen.Settings -> SettingsScreen(app.settings, course) { screen = Screen.Home }
             is Screen.Drilling -> DrillScreen(
                 shown.drill,
                 BoardThemes[app.settings.board],

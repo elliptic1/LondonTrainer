@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Generates app/src/main/assets/repertoire.json: a closed graph of London positions.
+"""Generates app/src/main/assets/openings/<id>/repertoire.json: a closed graph of an opening's positions.
 
 Every Black reply leads to a node with a White answer, so the app can't reach a
 position it has no answer for. White plays the next London plan move unless
 Stockfish says it fails; Black plays what club players really play (tools/freq.json,
 from gen_frequencies.py), plus the thematic tests, then engine moves once games run out.
 
-Usage: gen_repertoire.py [--nodes N] [--limit N]   (needs `chess`, `stockfish` on PATH)
+The settings below are the London's. --opening <id> reads another opening's plan from its
+manifest and the rest from tools/openings/<id>.json (see docs/OPENING_DATA_FORMAT.md); the
+player may then have Black, and "White"/"Black" in the comments mean the player/the opponent.
+
+Usage: gen_repertoire.py [--opening ID] [--nodes N] [--limit N]   (needs `chess`, `stockfish` on PATH)
 """
-import argparse, collections, gzip, hashlib, json, os, pickle, sqlite3, sys, tempfile
+import argparse, collections, gzip, hashlib, importlib.util, json, os, pickle, sqlite3, sys, tempfile
 import chess, chess.engine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "app/src/main/assets/repertoire.json")
+OPENINGS = os.path.join(HERE, "..", "app/src/main/assets/openings")
+OUT = os.path.join(OPENINGS, "london", "repertoire.json")
 LOCAL_FREQ = os.path.join(HERE, "freq.json")
 FREQ = json.load(open(LOCAL_FREQ) if os.path.exists(LOCAL_FREQ) else gzip.open(os.path.join(HERE, "frequencies.json.gz"), "rt"))
 
@@ -22,10 +27,21 @@ BLACK_TOL = 60    # how far from Black's best an engine reply may be
 TEST_TOL = 130    # same, for the thematic test moves
 WON = 500         # stop drilling: the point is the setup, not converting
 MAX_WHITE_MOVES = 24  # room to finish the setup after detours
+STOP_AT_CASTLE = True
 MIN_GAMES = 40        # below this, a position's real game counts mean little
 MIN_SHARE = 0.07      # a reply rarer than this isn't worth drilling...
 FIRST_SHARE = 0.01    # ...except at move one, where the whole spread of openings matters
 THREAT_GAP = 110      # cp a free move must be worth to Black to count as a threat (a tempo is ~40)
+
+# Whose moves the tree teaches, and how to name the other side. configure() changes them for other openings.
+OPENING = "london"
+ME, THEM = chess.WHITE, chess.BLACK
+POV = 1               # scores are kept from the player's side: +1 with White, -1 with Black
+THEM_NAME, DOTS = "Black", "..."  # "Black is threatening ...Nxe4"; with Black: "White is threatening Nxe5"
+THEIRS = 1            # where the opponent's moves start in a move stack
+BOOK = {}             # epd -> [(uci, weight)]: the opponent's replies there, fixed by the opening's config
+SOURCE = None         # where the opponent's replies come from, for the tree's "source" (None: frequency-source.json)
+CONFIG_HASH = ""
 
 # The recipe, in order. A move stays pending while it's still legal.
 PLAN = ["d2d4", "c1f4", "e2e3", "g1f3", "c2c3", "b1d2", "f1d3", "e1g1"]
@@ -49,8 +65,8 @@ def plan_ok(board, uci):
     """A plan move that's legal *and* made by the plan's piece (O-O must really be castling)."""
     m = chess.Move.from_uci(uci)
     piece = board.piece_at(m.from_square)
-    return (m in board.legal_moves and piece is not None and piece.symbol() == PLAN_PIECE[uci]
-            and (uci != "e1g1" or board.is_castling(m)))
+    return (m in board.legal_moves and piece is not None and piece.symbol().upper() == PLAN_PIECE[uci]
+            and (uci not in ("e1g1", "e8g8") or board.is_castling(m)))
 
 
 def setup_complete(board):
@@ -118,13 +134,13 @@ class Sf:
         self.cache.execute("CREATE TABLE IF NOT EXISTS analysis (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 
     def top(self, board, n, root_moves=None):
-        """[(move, white-POV cp, pv)], persisted after each engine call for interrupted builds."""
+        """[(move, cp from the player's side, pv)], persisted (White-POV) after each engine call for interrupted builds."""
         key = json.dumps([board.fen(), n, self.limit.nodes, self.e.id.get("name"),
                           sorted(m.uci() for m in root_moves) if root_moves is not None else None])
         cached = self.cache.execute("SELECT value FROM analysis WHERE key = ?", (key,)).fetchone()
         if cached:
             self.hits += 1
-            return [(chess.Move.from_uci(m), cp, [chess.Move.from_uci(u) for u in pv])
+            return [(chess.Move.from_uci(m), cp * POV, [chess.Move.from_uci(u) for u in pv])
                     for m, cp, pv in json.loads(cached[0])]
         self.calls += 1
         infos = self.e.analyse(board, self.limit, multipv=n, root_moves=root_moves)
@@ -132,7 +148,7 @@ class Sf:
         packed = json.dumps([(m.uci(), cp, [u.uci() for u in pv]) for m, cp, pv in result])
         self.cache.execute("INSERT OR REPLACE INTO analysis VALUES (?, ?)", (key, packed))
         self.cache.commit()
-        return result
+        return [(m, cp * POV, pv) for m, cp, pv in result]
 
     def one(self, board, move):
         _, cp, pv = self.top(board, 1, [move])[0]
@@ -143,7 +159,7 @@ class Sf:
         if board.is_check():
             return None
         passed = chess.Board(board.fen())  # a flipped copy: engines can't take a null move
-        passed.turn = chess.BLACK
+        passed.turn = THEM
         passed.ep_square = None
         lines = self.top(passed, 1)
         if not lines or best_cp - lines[0][1] < THREAT_GAP:
@@ -164,10 +180,10 @@ def piece_name(board, square):
 
 
 def attacked_by_cheaper(board, square):
-    """A black attacker worth less than the white piece on `square`, or None."""
+    """An opponent's attacker worth less than the player's piece on `square`, or None."""
     vals = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 99}
     mine = board.piece_type_at(square)
-    cheapest = [s for s in board.attackers(chess.BLACK, square) if vals[board.piece_type_at(s)] < vals[mine]]
+    cheapest = [s for s in board.attackers(THEM, square) if vals[board.piece_type_at(s)] < vals[mine]]
     return cheapest[0] if cheapest else None
 
 
@@ -205,7 +221,7 @@ def reactive(board):
 
 def material(board):
     worth = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
-    return sum(worth[p.piece_type] * (1 if p.color else -1) for p in board.piece_map().values())
+    return sum(worth[p.piece_type] * (1 if p.color == ME else -1) for p in board.piece_map().values())
 
 
 def gain(board, pv):
@@ -236,7 +252,7 @@ def hit_target(board, move):
     mine = vals[after.piece_type_at(move.to_square)]
     for s in sorted(after.attacks(move.to_square), key=lambda s: -vals.get(after.piece_type_at(s), 0)):
         p = after.piece_at(s)
-        if p and p.color == chess.BLACK and p.piece_type != chess.KING and (vals[p.piece_type] > mine or not after.attackers(chess.BLACK, s)):
+        if p and p.color == THEM and p.piece_type != chess.KING and (vals[p.piece_type] > mine or not after.attackers(THEM, s)):
             return f"{chess.piece_name(p.piece_type)} on {chess.square_name(s)}"
     return None
 
@@ -247,7 +263,8 @@ def explain_engine(board, move, rejected, threat, pv):
     if board.is_castling(move):
         after = board.copy(stack=False)
         after.push(move)
-        side = ("queenside: king on c1, rook on d1", "your rook joins the game") if board.is_queenside_castling(move) else ("kingside: king on g1, rook on f1", "your rook joins the game")
+        r = "1" if ME == chess.WHITE else "8"
+        side = (f"queenside: king on c{r}, rook on d{r}", "your rook joins the game") if board.is_queenside_castling(move) else (f"kingside: king on g{r}, rook on f{r}", "your rook joins the game")
         end = "The setup is complete." if setup_complete(after) else "This line ends here."
         return f"Castle {side[0]}. Your king leaves the center and {side[1]}. {end}", "castle"
     if board.is_check():
@@ -259,24 +276,24 @@ def explain_engine(board, move, rejected, threat, pv):
         won = gain(board, pv)
         if won >= 1:
             prize = "a piece" if won >= 3 else "the exchange" if won == 2 else "a pawn"
-            return f"{san} wins {prize}. Take what Black offers; the setup can wait a move.", "capture"
+            return f"{san} wins {prize}. Take what {THEM_NAME} offers; the setup can wait a move.", "capture"
         if black_captured(board) and regain(board, pv) >= 1:
-            return f"{san} first. You win back what Black just took over the next moves, instead of recapturing at once.", "capture"
-        return f"{san} simplifies. Make the trade now rather than let Black choose when to, then return to the plan.", "capture"
+            return f"{san} first. You win back what {THEM_NAME} just took over the next moves, instead of recapturing at once.", "capture"
+        return f"{san} simplifies. Make the trade now rather than let {THEM_NAME} choose when to, then return to the plan.", "capture"
     frm = move.from_square
-    if board.is_attacked_by(chess.BLACK, frm) and attacked_by_cheaper(board, frm) is not None:
+    if board.is_attacked_by(THEM, frm) and attacked_by_cheaper(board, frm) is not None:
         return f"Your {piece_name(board, frm)} is under attack, so move it first with {san}. The plan resumes next move.", "escape"
     rejected = {u: r for u, r in rejected.items() if u not in PLAN_PIECE or plan_ok(board, u)}
     for uci, (refute, _, _) in rejected.items():
         if refute:
-            return f"The next plan move, {board.san(chess.Move.from_uci(uci))}, runs into ...{refute}. Play {san} first, then return to the plan.", "engine"
+            return f"The next plan move, {board.san(chess.Move.from_uci(uci))}, runs into {DOTS}{refute}. Play {san} first, then return to the plan.", "engine"
     if threat:
         if "x" in threat[0] or "+" in threat[0]:
-            return f"Black is threatening ...{threat[0]}. {san} deals with it, then the plan can continue.", "threat"
-        return f"Black wants to play ...{threat[0]} next. {san} gets in first, then the plan can continue.", "threat"
+            return f"{THEM_NAME} is threatening {DOTS}{threat[0]}. {san} deals with it, then the plan can continue.", "threat"
+        return f"{THEM_NAME} wants to play {DOTS}{threat[0]} next. {san} gets in first, then the plan can continue.", "threat"
     target = hit_target(board, move)
     if target:
-        return f"{san} hits the {target}. Black has to respond, so you lose no time on the plan.", "pressure"
+        return f"{san} hits the {target}. {THEM_NAME} has to respond, so you lose no time on the plan.", "pressure"
     for uci, (_, loss, _) in rejected.items():
         return f"{san} first: the plan move {board.san(chess.Move.from_uci(uci))} gives away about {loss / 100:.1f} pawns right now.", "order"
     piece = piece_name(board, move.from_square)
@@ -284,8 +301,8 @@ def explain_engine(board, move, rejected, threat, pv):
     after = board.copy(stack=False)
     after.push(move)
     defended = [chess.square_name(q) for q in after.attacks(move.to_square)
-                if after.piece_at(q) and after.piece_at(q).color == chess.WHITE
-                and board.is_attacked_by(chess.BLACK, q)]
+                if after.piece_at(q) and after.piece_at(q).color == ME
+                and board.is_attacked_by(THEM, q)]
     if defended:
         return f"{san} brings your {piece} to {destination}, adding protection to {', '.join(defended)}. Keep those pieces covered while you develop.", "defend"
     if piece == "pawn":
@@ -293,7 +310,7 @@ def explain_engine(board, move, rejected, threat, pv):
         return f"{san} takes space and controls {squares}. That pawn control makes room for your pieces before you return to developing.", "space"
     attacked = list(after.attacks(move.to_square))
     center = {chess.D4, chess.E4, chess.D5, chess.E5, chess.C4, chess.F4, chess.C5, chess.F5}
-    targets = sorted(attacked, key=lambda q: (q not in center, abs(chess.square_rank(q) - 3), q))[:3]
+    targets = sorted(attacked, key=lambda q: (q not in center, abs(chess.square_rank(q) - (3 if ME == chess.WHITE else 4)), q))[:3]
     squares = ', '.join(chess.square_name(q) for q in targets)
     return f"{san} brings your {piece} to {destination}, where it controls {squares}. Keep those squares covered as you finish developing.", "develop"
 
@@ -362,6 +379,7 @@ def real_replies(board, limit, share):
 
 
 def black_replies(board, sf, white_moves, lines=None, required=()):
+    book = BOOK.get(board.epd())
     first = len(board.move_stack) == 1
     real = real_replies(board, 8 if first else width(white_moves), FIRST_SHARE if first else MIN_SHARE)
     def include_required(picks):
@@ -373,12 +391,14 @@ def black_replies(board, sf, white_moves, lines=None, required=()):
                 picks[m] = max(1, round(100 * observed.get(uci, 0) / total)) if total else 1
         return picks
 
-    if first:
+    if book is not None:
+        return list(include_required(collections.OrderedDict((chess.Move.from_uci(u), w) for u, w in book)).items())
+    if first and real:  # without game data, move one is chosen like any other
         return list(include_required(collections.OrderedDict(real or [])).items())
     lines = lines if lines is not None else sf.top(board, 8)
     best = lines[0][1]
 
-    # cp is White POV, so bigger means worse for Black.
+    # The score is from the player's side, so bigger means worse for the opponent.
     picks = collections.OrderedDict(real or [])
     if not picks:
         for rank, (m, cp, _) in enumerate(lines[:width(white_moves)]):
@@ -398,14 +418,106 @@ def black_replies(board, sf, white_moves, lines=None, required=()):
     return list(include_required(picks).items())
 
 
+def setup_in_place(board):
+    """Every setup move's piece stands on its square (castling aside): the default for other openings."""
+    for uci in PLAN:
+        if PLAN_PIECE[uci] != "K":
+            p = board.piece_at(chess.parse_square(uci[2:4]))
+            if p is None or p.color != ME or p.symbol().upper() != PLAN_PIECE[uci]:
+                return False
+    return True
+
+
+def plan_text(board, uci):
+    """The opening's own text for a setup move; castling before the setup is complete just ends the line."""
+    if STOP_AT_CASTLE and board.is_castling(chess.Move.from_uci(uci)):
+        after = board.copy(stack=False)
+        after.push_uci(uci)
+        if not setup_complete(after):
+            return "Castle to bring your king to safety. This practice line stops here."
+    return PLAN_WHY[uci]
+
+
+def configure(opening):
+    """Points the generator at an opening. London uses the settings above; any other opening takes its plan
+    from openings/<id>/opening.json and the rest from tools/openings/<id>.json, with optional functions
+    (reactive, setup_complete, plan_why) from tools/openings/<id>.py."""
+    global OPENING, OUT, ME, THEM, POV, THEM_NAME, DOTS, THEIRS, PLAN, PLAN_WHY, PLAN_PIECE, TEST_MOVES, GROUPS
+    global MAX_WHITE_MOVES, STOP_AT_CASTLE, BOOK, FREQ, SOURCE, CONFIG_HASH, reactive, setup_complete, plan_why, width
+    OPENING = opening
+    with open(os.path.join(OPENINGS, opening, "opening.json"), "rb") as manifest_file:
+        manifest_bytes = manifest_file.read()
+    manifest = json.loads(manifest_bytes)
+    OUT = os.path.join(OPENINGS, opening, manifest["tree"])
+    if opening == "london":
+        return
+    config_path = os.path.join(HERE, "openings", f"{opening}.json")
+    raw = open(config_path, "rb").read()
+    config = json.loads(raw)
+    ME = chess.WHITE if manifest["side"] == "white" else chess.BLACK
+    THEM = not ME
+    POV = 1 if ME == chess.WHITE else -1
+    THEM_NAME, DOTS = ("Black", "...") if THEM == chess.BLACK else ("White", "")
+    THEIRS = 1 if ME == chess.WHITE else 0
+    PLAN = [m["uci"] for m in manifest["plan"]]
+    PLAN_PIECE = {m["uci"]: m["piece"] for m in manifest["plan"]}
+    PLAN_WHY = {m["uci"]: m["why"] for m in manifest["plan"] if m.get("why")}
+    missing = [u for u in PLAN if u not in PLAN_WHY]
+    assert not missing, f"{config_path}: no \"why\" for plan moves {missing}"
+    TEST_MOVES = config.get("tests", {})
+    GROUPS = [(g["name"], g["blurb"], g["prefix"]) for g in config.get("groups", [])]
+    MAX_WHITE_MOVES = config.get("max_moves", MAX_WHITE_MOVES)
+    STOP_AT_CASTLE = config.get("stop_at_castle", STOP_AT_CASTLE)
+    if "width" in config:  # opponent replies explored after the player's 1st, 2nd... move; the last repeats
+        widths = config["width"]
+        width = lambda white_moves: widths[max(0, min(white_moves, len(widths)) - 1)]
+    BOOK = {}
+    for entry in config.get("book", []):
+        board = chess.Board()
+        for uci in entry["after"]:
+            board.push_uci(uci)
+        assert board.turn == THEM, f"{config_path}: book entry after {entry['after']} isn't {THEM_NAME}'s move"
+        assert entry["replies"] and all(chess.Move.from_uci(u) in board.legal_moves and w > 0 for u, w in entry["replies"]), f"{config_path}: invalid book replies after {entry['after']}"
+        BOOK[board.epd()] = [(u, w) for u, w in entry["replies"]]
+    freq = os.path.join(HERE, "frequencies", f"{opening}.json.gz")
+    FREQ = json.load(gzip.open(freq, "rt")) if os.path.exists(freq) else {}
+    source = os.path.join(HERE, "frequencies", f"{opening}-source.json")
+    SOURCE = json.load(open(source)) if os.path.exists(freq) and os.path.exists(source) else config["source"]
+    reactive, setup_complete, plan_why = (lambda board: []), setup_in_place, plan_text
+    hooks_path = os.path.join(HERE, "openings", f"{opening}.py")
+    if os.path.exists(hooks_path):
+        raw += open(hooks_path, "rb").read()
+        spec = importlib.util.spec_from_file_location(f"opening_{opening.replace('-', '_')}", hooks_path)
+        hooks = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hooks)
+        reactive = getattr(hooks, "reactive", reactive)
+        setup_complete = getattr(hooks, "setup_complete", setup_complete)
+        plan_why = getattr(hooks, "plan_why", plan_why)
+    fingerprint = hashlib.sha256(manifest_bytes + raw)
+    for path in (freq, source):
+        if os.path.exists(path):
+            with open(path, "rb") as input_file:
+                fingerprint.update(input_file.read())
+    CONFIG_HASH = fingerprint.hexdigest()
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--opening", default="london", help="an id from app/src/main/assets/openings/index.json")
     ap.add_argument("--nodes", type=int, default=60_000)
     ap.add_argument("--limit", type=int, default=0, help="stop after N positions (smoke test)")
+    ap.add_argument("--output", help="write a candidate tree outside the assets")
+    ap.add_argument("--review", help="path for the engine explanation review list (defaults beside --output, or under tools/)")
     token = hashlib.sha256(HERE.encode()).hexdigest()[:12]
-    ap.add_argument("--checkpoint", default=os.path.join(tempfile.gettempdir(), f"londontrainer-{token}.pkl"))
+    ap.add_argument("--checkpoint", help="resume file (default: one per opening in the temp directory)")
     ap.add_argument("--cache", default=os.path.join(tempfile.gettempdir(), f"londontrainer-{token}.sqlite"))
     args = ap.parse_args()
+    configure(args.opening)
+    if args.checkpoint is None:
+        suffix = "" if OPENING == "london" else f"-{OPENING}"
+        args.checkpoint = os.path.join(tempfile.gettempdir(), f"londontrainer-{token}{suffix}.pkl")
+    if args.limit and not args.output:
+        ap.error("--limit requires --output to keep the partial tree out of the shipped assets")
 
     sf = Sf(args.nodes, args.cache)
     try:
@@ -414,26 +526,45 @@ def main():
         sf.close()
 
 
+def opponent_first(sf):
+    """With Black, the opponent's first moves and the nodes they lead to: ids and queue to start from."""
+    board = chess.Board()
+    required = {prefix[0] for _, _, prefix in GROUPS if prefix}
+    ids, queue, first = {}, collections.deque(), []
+    for reply, weight in black_replies(board, sf, 0, None, required):
+        nxt = board.copy()
+        nxt.push(reply)
+        k = (nxt._transposition_key(), 0)
+        if k not in ids:
+            ids[k] = len(ids)
+            queue.append((nxt, 0))
+        first.append([reply.uci(), board.san(reply), weight, ids[k]])
+    return ids, queue, first
+
+
 def build(sf, args):
     board = chess.Board()
     ids = {(board._transposition_key(), 0): 0}  # keyed by move number too, so lines can never loop
     queue = collections.deque([(board, 0)])
+    first = []
+    if ME == chess.BLACK:
+        ids, queue, first = opponent_first(sf)
     nodes = []
     tags = collections.Counter()
     review = []
     signature = (args.nodes, args.limit, hashlib.sha256(open(__file__, "rb").read()).hexdigest(),
-                 hashlib.sha256(open(os.path.join(HERE, "frequency-source.json"), "rb").read()).hexdigest())
+                 hashlib.sha256(open(os.path.join(HERE, "frequency-source.json"), "rb").read()).hexdigest(), OPENING, CONFIG_HASH)
     if os.path.exists(args.checkpoint):
         # Only this local generator writes this trusted checkpoint; never load external pickle files.
         with open(args.checkpoint, "rb") as saved:
             state = pickle.load(saved)
         if state[0] == signature:
-            _, ids, queue, nodes, tags, review = state
+            _, ids, queue, nodes, tags, review, first = state
             print(f"Resuming {len(nodes)} positions, {len(queue)} pending", file=sys.stderr, flush=True)
 
     def checkpoint():
         with open(args.checkpoint + ".tmp", "wb") as saved:
-            pickle.dump((signature, ids, queue, nodes, tags, review), saved, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump((signature, ids, queue, nodes, tags, review, first), saved, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(args.checkpoint + ".tmp", args.checkpoint)
 
     while queue:
@@ -456,14 +587,14 @@ def build(sf, args):
         after = board.copy()
         after.push(move)
         white_moves += 1
-        castled = board.is_castling(move)  # a rook going e1-g1 is not castling; earlier castling already ended the line
+        castled = STOP_AT_CASTLE and board.is_castling(move)
         over = after.is_game_over() or white_moves >= MAX_WHITE_MOVES or castled
         black_lines = None
         if not over:
             black_lines = sf.top(after, 8)
             over = black_lines[0][1] >= WON
         if not over:
-            played_black = [m.uci() for m in after.move_stack[1::2]]
+            played_black = [m.uci() for m in after.move_stack[THEIRS::2]]
             required = {prefix[len(played_black)] for _, _, prefix in GROUPS
                         if len(prefix) > len(played_black) and prefix[:len(played_black)] == played_black}
             for reply, weight in black_replies(after, sf, white_moves, black_lines, required):
@@ -487,16 +618,21 @@ def build(sf, args):
 
     checkpoint()
 
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    output = os.path.abspath(args.output or OUT)
+    os.makedirs(os.path.dirname(output), exist_ok=True)
     groups = [{"n": n, "d": d, "p": p} for n, d, p in GROUPS]
-    source = json.load(open(os.path.join(HERE, "frequency-source.json")))
-    json.dump({"nodes": nodes, "groups": groups, "source": source,
-               "engine": {"name": sf.e.id.get("name", "Stockfish"), "nodes_per_analysis": args.nodes, "max_white_moves": MAX_WHITE_MOVES}},
-              open(OUT + ".tmp", "w"), separators=(",", ":"))
-    os.replace(OUT + ".tmp", OUT)
-    json.dump(review, open(os.path.join(HERE, "review.json"), "w"), indent=0)
+    source = SOURCE or json.load(open(os.path.join(HERE, "frequency-source.json")))
+    json.dump({"format": 1, "nodes": nodes, "groups": groups, "source": source,
+               "engine": {"name": sf.e.id.get("name", "Stockfish"), "nodes_per_analysis": args.nodes, "max_moves": MAX_WHITE_MOVES},
+               **({"first": first} if first else {})},
+              open(output + ".tmp", "w"), separators=(",", ":"))
+    os.replace(output + ".tmp", output)
+    review_path = args.review or (output + ".review.json" if args.output else
+                                  os.path.join(HERE, "review.json" if OPENING == "london" else f"review-{OPENING}.json"))
+    with open(review_path, "w") as review_file:
+        json.dump(review, review_file, indent=0)
     ends = sum(1 for n in nodes if not n["b"])
-    print(f"{len(nodes)} positions, {ends} ends, {os.path.getsize(OUT)//1024} KB, {dict(tags)}, {sf.calls} engine calls")
+    print(f"{len(nodes)} positions, {ends} ends, {os.path.getsize(output)//1024} KB, {dict(tags)}, {sf.calls} engine calls")
 
 
 if __name__ == "__main__":

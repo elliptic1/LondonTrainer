@@ -7,7 +7,7 @@ import java.io.File
 
 /** Replays every line and checks that each explanation is true of its board (2.1 chess audit). */
 class ChessTextTest {
-    private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
     private val nodes get() = rep.nodes
 
     private class Seen(val id: Int, val before: Position, val black: String?, val blackCaptured: Boolean)

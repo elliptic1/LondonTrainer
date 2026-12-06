@@ -1,0 +1,101 @@
+{
+  "width": [
+    1
+  ],
+  "max_moves": 6,
+  "book": [
+    {
+      "after": [],
+      "replies": [
+        [
+          "e2e4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "c7c5"
+      ],
+      "replies": [
+        [
+          "g1f3",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6"
+      ],
+      "replies": [
+        [
+          "d2d4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6",
+        "d2d4",
+        "c5d4"
+      ],
+      "replies": [
+        [
+          "f3d4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6",
+        "d2d4",
+        "c5d4",
+        "f3d4",
+        "g8f6"
+      ],
+      "replies": [
+        [
+          "b1c3",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6",
+        "d2d4",
+        "c5d4",
+        "f3d4",
+        "g8f6",
+        "b1c3",
+        "g7g6"
+      ],
+      "replies": [
+        [
+          "c1e3",
+          1
+        ]
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Open Sicilian line. Weights select training moves."
+  }
+}
