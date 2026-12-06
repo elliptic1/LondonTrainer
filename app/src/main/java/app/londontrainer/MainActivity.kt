@@ -28,6 +28,8 @@ private sealed interface Screen {
     data object Home : Screen
     data object Guide : Screen
     data object Settings : Screen
+    data object Progress : Screen
+    data object Explore : Screen
     class Drilling(val drill: Drill) : Screen
 }
 
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Reminders(applicationContext).reschedule()
         enableEdgeToEdge(
             SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -90,7 +93,14 @@ private fun Root(app: App, today: Long) {
                 onLine = { start(it?.let { g -> Session.Line(g.name, g.prefix) } ?: Session.Line()) },
                 onGuide = { screen = Screen.Guide },
                 onSettings = { screen = Screen.Settings },
+                onProgress = { screen = Screen.Progress },
+                onExplore = { screen = Screen.Explore },
             )
+            Screen.Progress -> ProgressScreen(app.rep, app.memory, today, onDrill = { start(Session.Review(it, "Weak spots")) }) { screen = Screen.Home }
+            Screen.Explore -> ExplorerScreen(
+                app.rep, app.memory, today, BoardThemes[app.settings.board],
+                onPractice = { start(Session.Line(practiceTitle(app.rep, it), it)) },
+            ) { screen = Screen.Home }
             Screen.Guide -> GuideScreen(app.rep, BoardThemes[app.settings.board]) { screen = Screen.Home }
             Screen.Settings -> SettingsScreen(app.settings, app.memory) { screen = Screen.Home }
             is Screen.Drilling -> DrillScreen(
