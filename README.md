@@ -25,7 +25,7 @@ Your readiness score answers one question: what is your chance of knowing every 
 
 ## Good to know
 
-Works offline, with no account and no tracking. Your progress is saved locally. The app works in portrait and landscape, on phones, tablets and foldables, and supports TalkBack. Sound, teaching arrows and board colors can all be changed in Settings.
+Works offline, with no account. Your progress is saved on your phone. The app sends anonymous usage statistics (which screens you open and how lessons go) to Google Analytics for Firebase so we can improve it. It never sends your name, contacts or other personal details, and it shows no ads. The app works in portrait and landscape, on phones, tablets and foldables, and supports TalkBack. Sound, teaching arrows and board colors can all be changed in Settings.
 
 ## Piece art and sound
 

@@ -58,12 +58,12 @@ class TrainerTest {
     }
 
     @Test fun legacyKeysUseTheSameStableFormat() {
-        val keys = org.json.JSONArray(File("src/main/assets/legacy-positions.json").readText())
+        val keys = org.json.JSONArray(File("src/main/assets/openings/london/legacy-positions.json").readText())
         assertEquals(2551, keys.length())
         assertEquals(Position.start().key(), keys.getString(0))
     }
 
-    private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
     private val nodes get() = rep.nodes
 
     /** Every move in the graph is legal, from every path, and every line ends after real moves. */
@@ -110,6 +110,10 @@ class TrainerTest {
         rep.groups.forEach { assertTrue(it.name, rep.entry(it.prefix) > 0) }
     }
 
+    /** The guide explains each setup move with the repertoire's own words. */
+    @Test fun everySetupMoveHasAnExplanationForTheGuide() =
+        PLAN.forEach { (uci, label) -> assertTrue(label, rep.nodes.any { it.uci == uci && it.tag == "plan" && it.why.isNotBlank() }) }
+
     /** The product promise: lines end with the setup done, not cut off mid-plan. */
     @Test fun nearlyEveryLineFinishesTheSetup() {
         val odds = DoubleArray(nodes.size).also { it[0] = 1.0 }
@@ -119,7 +123,7 @@ class TrainerTest {
             val total = n.replies.sumOf { it.weight }
             if (total == 0) {
                 ended += odds[i]
-                if (n.uci == "e1g1" || n.uci == "e1c1") castled += odds[i]
+                if ((n.uci == "e1g1" || n.uci == "e1c1") && rep.positionAt(i).board[4] == 'K') castled += odds[i] // a rook from e1 is not castling
             }
             for (r in n.replies) odds[r.next] += odds[i] * r.weight / total
         }

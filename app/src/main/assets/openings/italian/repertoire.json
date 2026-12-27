@@ -1,0 +1,99 @@
+{
+  "format": 1,
+  "nodes": [
+    {
+      "u": "e2e4",
+      "s": "e4",
+      "t": "plan",
+      "w": "Claim your share of the center and open the diagonals for your bishop and queen.",
+      "b": [
+        [
+          "e7e5",
+          "e5",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "u": "g1f3",
+      "s": "Nf3",
+      "t": "plan",
+      "w": "Develop your knight and attack e5.",
+      "b": [
+        [
+          "b8c6",
+          "Nc6",
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "u": "f1c4",
+      "s": "Bc4",
+      "t": "plan",
+      "w": "Develop your bishop and put pressure on f7.",
+      "b": [
+        [
+          "f8c5",
+          "Bc5",
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "u": "d2d3",
+      "s": "d3",
+      "t": "plan",
+      "w": "Support e4 and give your c1 bishop a route into play.",
+      "b": [
+        [
+          "g8f6",
+          "Nf6",
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "u": "e1g1",
+      "s": "O-O",
+      "t": "plan",
+      "w": "Bring your king to safety and clear the way for the rook to reach e1.",
+      "b": [
+        [
+          "d7d6",
+          "d6",
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "u": "c2c3",
+      "s": "c3",
+      "t": "plan",
+      "w": "Prepare d4 with the c-pawn supporting the advance.",
+      "b": []
+    }
+  ],
+  "groups": [
+    {
+      "n": "Giuoco Pianissimo",
+      "d": "Meet ...Bc5 with a quiet d3 and castle before preparing d4.",
+      "p": [
+        "e7e5",
+        "b8c6",
+        "f8c5",
+        "g8f6",
+        "d7d6"
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Giuoco Pianissimo line. Weights select training moves."
+  }
+}

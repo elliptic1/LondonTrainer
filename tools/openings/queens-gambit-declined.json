@@ -1,0 +1,101 @@
+{
+  "width": [
+    1
+  ],
+  "max_moves": 6,
+  "book": [
+    {
+      "after": [],
+      "replies": [
+        [
+          "d2d4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "d7d5"
+      ],
+      "replies": [
+        [
+          "c2c4",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "e7e6"
+      ],
+      "replies": [
+        [
+          "b1c3",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "e7e6",
+        "b1c3",
+        "g8f6"
+      ],
+      "replies": [
+        [
+          "c1g5",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "e7e6",
+        "b1c3",
+        "g8f6",
+        "c1g5",
+        "f8e7"
+      ],
+      "replies": [
+        [
+          "e2e3",
+          1
+        ]
+      ]
+    },
+    {
+      "after": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "e7e6",
+        "b1c3",
+        "g8f6",
+        "c1g5",
+        "f8e7",
+        "e2e3",
+        "e8g8"
+      ],
+      "replies": [
+        [
+          "g1f3",
+          1
+        ]
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Orthodox Variation line. Weights select training moves."
+  }
+}

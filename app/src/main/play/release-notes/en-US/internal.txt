@@ -1,1 +1,1 @@
-Automated develop build for internal testing.
+New: study seven openings in one app. Pick from London, French Defense, Sicilian Dragon, Caro-Kann, King's Indian, Italian Game and Queen's Gambit Declined from the new menu. Each has engine-checked lines, traps and explanations, and its own progress. Your London progress carries over.

@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "nodes": [
+    {
+      "u": "e7e6",
+      "s": "e6",
+      "t": "plan",
+      "w": "Prepare ...d5 and open a path for the f8 bishop.",
+      "b": [
+        [
+          "d2d4",
+          "d4",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "u": "d7d5",
+      "s": "d5",
+      "t": "plan",
+      "w": "Challenge e4 with a pawn in the center.",
+      "b": [
+        [
+          "e4e5",
+          "e5",
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "u": "c7c5",
+      "s": "c5",
+      "t": "plan",
+      "w": "Attack the base of White’s pawn chain on d4 before developing the queenside knight.",
+      "b": [
+        [
+          "c2c3",
+          "c3",
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "u": "b8c6",
+      "s": "Nc6",
+      "t": "plan",
+      "w": "Put another attacker on d4 and develop the queenside knight.",
+      "b": [
+        [
+          "g1f3",
+          "Nf3",
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "u": "d8b6",
+      "s": "Qb6",
+      "t": "plan",
+      "w": "Increase pressure on d4 and look at b2 along the b-file.",
+      "b": []
+    }
+  ],
+  "groups": [
+    {
+      "n": "Advance Variation",
+      "d": "Against the Advance Variation, pressure d4 with ...c5, ...Nc6 and ...Qb6.",
+      "p": [
+        "e2e4",
+        "d2d4",
+        "e4e5",
+        "c2c3",
+        "g1f3"
+      ]
+    }
+  ],
+  "source": {
+    "kind": "curated",
+    "description": "One illustrative Advance Variation line. Weights select training moves."
+  },
+  "first": [
+    [
+      "e2e4",
+      "e4",
+      1,
+      0
+    ]
+  ]
+}

@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.github.triplet.play")
+    id("com.google.gms.google-services")
 }
 
 // Local uploads use the existing private properties file; CI supplies environment variables.
@@ -37,8 +38,8 @@ android {
         applicationId = "com.tbse.london"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0"
+        versionCode = 8
+        versionName = "2.2"
     }
     buildFeatures { compose = true }
     signingConfigs {
@@ -73,12 +74,14 @@ play {
     resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.AUTO)
 }
 
-tasks.withType<Test> { inputs.files("src/main/assets/repertoire.json", "src/main/assets/legacy-positions.json") }
+tasks.withType<Test> { inputs.dir("src/main/assets/openings") }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-analytics")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

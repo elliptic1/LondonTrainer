@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "id": "queens-gambit-declined",
+  "name": "Queen’s Gambit Declined",
+  "short": "Queen’s Gambit Declined",
+  "side": "black",
+  "complete": false,
+  "accent": "#B96E92",
+  "summary": "Maintain a foothold on d5 with ...e6 and develop toward castling.",
+  "tree": "repertoire.json",
+  "plan": [
+    {
+      "uci": "d7d5",
+      "label": "d5",
+      "piece": "P",
+      "why": "Claim d5 before White takes more space in the center."
+    },
+    {
+      "uci": "e7e6",
+      "label": "e6",
+      "piece": "P",
+      "why": "Support d5 and open a diagonal for your king’s bishop."
+    },
+    {
+      "uci": "g8f6",
+      "label": "Nf6",
+      "piece": "N",
+      "why": "Develop a knight that reinforces d5."
+    },
+    {
+      "uci": "f8e7",
+      "label": "Be7",
+      "piece": "B",
+      "why": "Break the pin on the f6 knight and prepare to castle."
+    },
+    {
+      "uci": "e8g8",
+      "label": "O-O",
+      "piece": "K",
+      "why": "Secure your king before resolving the central tension."
+    },
+    {
+      "uci": "b8d7",
+      "label": "Nbd7",
+      "piece": "N",
+      "why": "Develop the other knight and add support to f6."
+    }
+  ],
+  "guide": {
+    "setup": "Support d5 and meet Bg5 with ...Be7 before castling.",
+    "line": [
+      "d2d4",
+      "d7d5",
+      "c2c4",
+      "e7e6",
+      "b1c3",
+      "g8f6",
+      "c1g5",
+      "f8e7",
+      "e2e3",
+      "e8g8",
+      "g1f3",
+      "b8d7"
+    ],
+    "ideas": [
+      {
+        "title": "Free the queenside",
+        "text": "Your c8 bishop starts behind the e6 pawn. Look for a well-timed ...c5 break or for a diagonal from b7 after ...b6."
+      }
+    ]
+  }
+}

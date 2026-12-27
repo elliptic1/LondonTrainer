@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "714295782826",
+    "project_id": "london-trainer-tbse",
+    "storage_bucket": "london-trainer-tbse.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:714295782826:android:e752090286809e305f8fd3",
+        "android_client_info": {
+          "package_name": "com.tbse.london"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7k9CfLxC3OFwH9JT-3CE6w87cSkcam3A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

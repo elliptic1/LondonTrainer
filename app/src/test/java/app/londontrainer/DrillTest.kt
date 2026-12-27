@@ -10,7 +10,7 @@ import java.io.File
 import kotlin.random.Random
 
 class DrillTest {
-    private val rep by lazy { parseRepertoire(File("src/main/assets/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
     private val today = 100L
 
     private fun line(memory: Memory, teach: Boolean = true, prefix: List<String> = emptyList(), seed: Int = 1) =

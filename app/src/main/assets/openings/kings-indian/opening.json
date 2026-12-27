@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "id": "kings-indian",
+  "name": "King’s Indian Defense",
+  "short": "King’s Indian Defense",
+  "side": "black",
+  "complete": false,
+  "accent": "#945DB4",
+  "summary": "Fianchetto your king’s bishop and challenge White’s broad center.",
+  "tree": "repertoire.json",
+  "plan": [
+    {
+      "uci": "g8f6",
+      "label": "Nf6",
+      "piece": "N",
+      "why": "Develop your kingside knight and contest e4."
+    },
+    {
+      "uci": "g7g6",
+      "label": "g6",
+      "piece": "P",
+      "why": "Prepare to develop your bishop on the long diagonal."
+    },
+    {
+      "uci": "f8g7",
+      "label": "Bg7",
+      "piece": "B",
+      "why": "Fianchetto the bishop and clear f8 for castling."
+    },
+    {
+      "uci": "d7d6",
+      "label": "d6",
+      "piece": "P",
+      "why": "Control e5 and support a later central pawn break."
+    },
+    {
+      "uci": "e8g8",
+      "label": "O-O",
+      "piece": "K",
+      "why": "Get your king to safety before committing the center."
+    },
+    {
+      "uci": "e7e5",
+      "label": "e5",
+      "piece": "P",
+      "why": "Challenge White’s center now that your king is safe."
+    }
+  ],
+  "guide": {
+    "setup": "Castle behind the fianchetto, then challenge the center with ...e5.",
+    "line": [
+      "d2d4",
+      "g8f6",
+      "c2c4",
+      "g7g6",
+      "b1c3",
+      "f8g7",
+      "e2e4",
+      "d7d6",
+      "g1f3",
+      "e8g8",
+      "f1e2",
+      "e7e5"
+    ],
+    "ideas": [
+      {
+        "title": "Prepare the right pawn break",
+        "text": "When White closes the center with d5, ...f5 can be a kingside break after your knight moves away from f6."
+      }
+    ]
+  }
+}

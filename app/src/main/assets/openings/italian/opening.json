@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "id": "italian",
+  "name": "Italian Game",
+  "short": "Italian Game",
+  "side": "white",
+  "complete": false,
+  "accent": "#689E8F",
+  "summary": "Develop the bishop to c4 and build toward a central d4 break.",
+  "tree": "repertoire.json",
+  "plan": [
+    {
+      "uci": "e2e4",
+      "label": "e4",
+      "piece": "P",
+      "why": "Claim your share of the center and open the diagonals for your bishop and queen."
+    },
+    {
+      "uci": "g1f3",
+      "label": "Nf3",
+      "piece": "N",
+      "why": "Develop your knight and attack e5."
+    },
+    {
+      "uci": "f1c4",
+      "label": "Bc4",
+      "piece": "B",
+      "why": "Develop your bishop and put pressure on f7."
+    },
+    {
+      "uci": "d2d3",
+      "label": "d3",
+      "piece": "P",
+      "why": "Support e4 and give your c1 bishop a route into play."
+    },
+    {
+      "uci": "e1g1",
+      "label": "O-O",
+      "piece": "K",
+      "why": "Bring your king to safety and clear the way for the rook to reach e1."
+    },
+    {
+      "uci": "c2c3",
+      "label": "c3",
+      "piece": "P",
+      "why": "Prepare d4 with the c-pawn supporting the advance."
+    }
+  ],
+  "guide": {
+    "setup": "Meet ...Bc5 with a quiet d3 and castle before preparing d4.",
+    "line": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "f8c5",
+      "d2d3",
+      "g8f6",
+      "e1g1",
+      "d7d6",
+      "c2c3"
+    ],
+    "ideas": [
+      {
+        "title": "Prepare d4",
+        "text": "After c3, check how many pieces are attacking e4 before opening the center. Re1 can add support to the e-pawn."
+      }
+    ],
+    "traps": [
+      {
+        "title": "Fried Liver Attack",
+        "line": [
+          [
+            "e2e4",
+            "e4"
+          ],
+          [
+            "e7e5",
+            "e5"
+          ],
+          [
+            "g1f3",
+            "Nf3"
+          ],
+          [
+            "b8c6",
+            "Nc6"
+          ],
+          [
+            "f1c4",
+            "Bc4"
+          ],
+          [
+            "g8f6",
+            "Nf6"
+          ],
+          [
+            "f3g5",
+            "Ng5"
+          ],
+          [
+            "d7d5",
+            "d5"
+          ],
+          [
+            "e4d5",
+            "exd5"
+          ],
+          [
+            "f6d5",
+            "Nxd5"
+          ],
+          [
+            "g5f7",
+            "Nxf7"
+          ],
+          [
+            "e8f7",
+            "Kxf7"
+          ],
+          [
+            "d1f3",
+            "Qf3+"
+          ],
+          [
+            "f7e6",
+            "Ke6"
+          ],
+          [
+            "b1c3",
+            "Nc3"
+          ]
+        ],
+        "why": "After 5...Nxd5, Nxf7 forks the queen and rook. If Black takes the knight, Qf3+ draws the king into the center. Black can avoid the sacrifice with 5...Na5."
+      }
+    ]
+  }
+}

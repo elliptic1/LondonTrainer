@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "french",
+  "name": "French Defense",
+  "short": "French Defense",
+  "side": "black",
+  "complete": false,
+  "accent": "#BC735D",
+  "summary": "Challenge White’s center with ...e6 and ...d5.",
+  "tree": "repertoire.json",
+  "plan": [
+    {
+      "uci": "e7e6",
+      "label": "e6",
+      "piece": "P",
+      "why": "Prepare ...d5 and open a path for the f8 bishop."
+    },
+    {
+      "uci": "d7d5",
+      "label": "d5",
+      "piece": "P",
+      "why": "Challenge e4 with a pawn in the center."
+    },
+    {
+      "uci": "c7c5",
+      "label": "c5",
+      "piece": "P",
+      "why": "Attack the base of White’s pawn chain on d4 before developing the queenside knight."
+    },
+    {
+      "uci": "b8c6",
+      "label": "Nc6",
+      "piece": "N",
+      "why": "Put another attacker on d4 and develop the queenside knight."
+    },
+    {
+      "uci": "d8b6",
+      "label": "Qb6",
+      "piece": "Q",
+      "why": "Increase pressure on d4 and look at b2 along the b-file."
+    }
+  ],
+  "guide": {
+    "setup": "Against the Advance Variation, pressure d4 with ...c5, ...Nc6 and ...Qb6.",
+    "line": [
+      "e2e4",
+      "e7e6",
+      "d2d4",
+      "d7d5",
+      "e4e5",
+      "c7c5",
+      "c2c3",
+      "b8c6",
+      "g1f3",
+      "d8b6"
+    ],
+    "ideas": [
+      {
+        "title": "Challenge the pawn chain",
+        "text": "White’s e5 pawn takes away f6 from your knight. Attack its base on d4 before deciding how to develop the kingside."
+      }
+    ]
+  }
+}
