@@ -4,7 +4,7 @@ title: London Trainer Privacy Policy
 
 # Privacy policy
 
-**Last updated: 2026-12-06**
+**Last updated: 2026-12-27**
 
 London Trainer is a chess opening trainer for Android, made by TBS Enterprises. Your training happens on your phone, and the app needs no account.
 
