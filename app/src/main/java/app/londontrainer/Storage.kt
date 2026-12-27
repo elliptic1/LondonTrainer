@@ -2,22 +2,19 @@ package app.londontrainer
 
 import android.content.SharedPreferences
 import org.json.JSONArray
-
-/** Settings (sound, teaching, board, chosen opening) live here, and so does London's progress, from before other openings. */
-const val SettingsFile = "trainer"
+import com.tbse.london.Card
+import com.tbse.london.Memory
+import com.tbse.london.Opening
+import com.tbse.london.SettingsFile
+import com.tbse.london.migrateCards
+import com.tbse.london.parseCards
+import com.tbse.london.progressFile
 
 /** The key in [SettingsFile] that remembers the chosen opening. Absent after an upgrade from 2.1, which means London. */
 const val OpeningKey = "opening"
 
 /** v1 progress: node ids into the original 2,551-node London repertoire. */
 private const val V1File = "progress-2551"
-
-/**
- * Where an opening's progress is saved. Every opening has its own file with the same keys, so nothing is shared
- * between openings. London keeps the file and keys that 2.0 and 2.1 wrote: an upgrade migrates nothing.
- * Never rename a shipped opening's id: its progress is found by it.
- */
-fun progressFile(openingId: String) = if (openingId == LondonId) SettingsFile else "$SettingsFile-$openingId"
 
 /** Saved progress, written back on every change, so leaving mid-line never loses what was just learned. */
 fun loadMemory(prefs: SharedPreferences) = Memory(

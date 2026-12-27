@@ -25,6 +25,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tbse.london.Drill
+import com.tbse.london.Feedback
+import com.tbse.london.Phase
+import com.tbse.london.PlanMove
+import com.tbse.london.Position
+import com.tbse.london.Session
+import com.tbse.london.Side
+import com.tbse.london.Tone
+import com.tbse.london.longCastle
+import com.tbse.london.withRecap
 
 private val HeaderHeight = 48.dp
 private val PlanHeight = 36.dp

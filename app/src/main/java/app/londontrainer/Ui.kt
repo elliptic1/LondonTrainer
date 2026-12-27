@@ -33,6 +33,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tbse.london.Feedback
+import com.tbse.london.Tone
+
+internal val Tone.color: Color
+    get() = when (this) {
+        Tone.Info -> Palette.Raised
+        Tone.Teach, Tone.Adjust -> Palette.Blue
+        Tone.Good -> Palette.Green
+        Tone.Warn -> Palette.Yellow
+        Tone.Bad -> Palette.Bad
+    }
 
 object Palette {
     val Felt = Color(0xFF302E2B)

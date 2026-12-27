@@ -3,6 +3,9 @@ package app.londontrainer
 import android.content.Context
 import android.os.Bundle
 import com.google.firebase.analytics.FirebaseAnalytics
+import com.tbse.london.Drill
+import com.tbse.london.LondonId
+import com.tbse.london.Session
 
 /** Anonymous usage events for Google Analytics for Firebase. Never pass anything personal. */
 class Analytics(context: Context) {

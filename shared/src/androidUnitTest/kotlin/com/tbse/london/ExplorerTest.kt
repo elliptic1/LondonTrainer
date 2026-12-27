@@ -1,13 +1,12 @@
-package app.londontrainer
+package com.tbse.london
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.random.Random
 
 class ExplorerTest {
-    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(asset("openings/london/repertoire.json")) }
 
     @Test fun branchesAreMostPopularFirstAndShareTheWhole() {
         val b = branches(rep.nodes[0])

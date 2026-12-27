@@ -1,4 +1,4 @@
-package app.londontrainer
+package com.tbse.london
 
 /** "Moves to remember" after a session: each missed position's right move and the reason for it. */
 fun recap(rep: Repertoire, misses: List<Pair<Int, Int>>): String? {

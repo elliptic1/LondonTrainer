@@ -25,6 +25,12 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.tbse.london.Course
+import com.tbse.london.Drill
+import com.tbse.london.Stats
+import com.tbse.london.moveText
+import com.tbse.london.stats
+import com.tbse.london.weakSpots
 
 /** A row on the home screen that opens another page. */
 @Composable

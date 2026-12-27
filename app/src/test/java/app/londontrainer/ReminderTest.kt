@@ -5,6 +5,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
+import com.tbse.london.Card
+import com.tbse.london.review
+import com.tbse.london.pendingReviews
+import com.tbse.london.reminderText
 
 class ReminderTest {
     @Test fun theNextReminderIsTodayIfStillAheadOtherwiseTomorrow() {

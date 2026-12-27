@@ -1,7 +1,6 @@
-package app.londontrainer
+package com.tbse.london
 
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.*
 
 /** The version of the opening data this build reads. See docs/OPENING_DATA_FORMAT.md. */
 const val OpeningFormat = 1
@@ -89,9 +88,9 @@ private val Accent = Regex("#[0-9A-Fa-f]{6}")
 private val OpeningSlug = Regex("[a-z]+(?:-[a-z]+)*")
 private val JsonFile = Regex("[a-z][a-z0-9-]*\\.json")
 
-private fun JSONObject.text(key: String): String = getString(key).also { require(it.isNotBlank()) { "\"$key\" is blank" } }
+private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content.also { require(it.isNotBlank()) { "\"$key\" is blank" } }
 
-private fun <T> JSONArray?.items(item: (JSONObject) -> T): List<T> = if (this == null) emptyList() else List(length()) { item(getJSONObject(it)) }
+private fun <T> JsonArray?.items(item: (JsonObject) -> T): List<T> = orEmpty().map { item(it.jsonObject) }
 
 private fun checkedUci(uci: String): String = uci.also { require(Uci.matches(it)) { "Invalid UCI move: $it" } }
 
@@ -102,54 +101,54 @@ private fun assetFile(id: String, file: String): String {
 
 /** Parses and checks openings/`folder`/opening.json. A bad manifest fails loudly: they ship inside the app and are tested. */
 fun parseOpening(json: String, folder: String): Opening {
-    val o = JSONObject(json)
-    val format = o.getInt("format")
+    val o = Json.parseToJsonElement(json).jsonObject
+    val format = o.getValue("format").jsonPrimitive.int
     require(format == OpeningFormat) { "$folder: opening format $format, this app reads $OpeningFormat" }
     val id = o.text("id")
     require(id == folder) { "$folder: manifest id is \"$id\"" }
-    val side = when (val s = o.getString("side")) {
+    val side = when (val s = o.getValue("side").jsonPrimitive.content) {
         "white" -> Side.White
         "black" -> Side.Black
         else -> throw IllegalArgumentException("$id: side \"$s\" is not white or black")
     }
-    val accent = o.getString("accent")
+    val accent = o.getValue("accent").jsonPrimitive.content
     require(Accent.matches(accent)) { "$id: accent \"$accent\" is not #RRGGBB" }
-    val plan = o.getJSONArray("plan").items { m ->
-        val uci = checkedUci(m.getString("uci"))
-        val piece = m.getString("piece")
+    val plan = o.getValue("plan").jsonArray.items { m ->
+        val uci = checkedUci(m.getValue("uci").jsonPrimitive.content)
+        val piece = m.getValue("piece").jsonPrimitive.content
         require(piece.length == 1 && piece[0] in "PNBRQK") { "$id: plan piece \"$piece\" for $uci is not one of PNBRQK" }
-        PlanMove(uci, m.text("label"), if (side == Side.White) piece[0] else piece[0].lowercaseChar(), m.optString("why").ifBlank { null })
+        PlanMove(uci, m.text("label"), if (side == Side.White) piece[0] else piece[0].lowercaseChar(), m["why"]?.jsonPrimitive?.contentOrNull?.ifBlank { null })
     }
     require(plan.isNotEmpty()) { "$id: empty plan" }
     require(plan.map { it.uci }.toSet().size == plan.size) { "$id: a plan move is listed twice" }
-    val guide = o.getJSONObject("guide")
-    val line = guide.optJSONArray("line")?.let { moves -> List(moves.length()) { checkedUci(moves.getString(it)) } }.orEmpty()
+    val guide = o.getValue("guide").jsonObject
+    val line = (guide["line"] as? JsonArray).orEmpty().map { checkedUci(it.jsonPrimitive.content) }
     return Opening(
         id = id,
         name = o.text("name"),
         short = o.text("short"),
         side = side,
-        complete = o.getBoolean("complete"),
+        complete = o.getValue("complete").jsonPrimitive.boolean,
         accent = 0xFF000000 or accent.substring(1).toLong(16),
         summary = o.text("summary"),
         tree = assetFile(id, o.text("tree")),
-        legacy = o.optString("legacy").takeIf { it.isNotBlank() }?.let {
+        legacy = o["legacy"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
             require(id == LondonId) { "$id: only London has legacy progress" }
             assetFile(id, it)
         },
         plan = plan,
-        orderNotes = o.optJSONArray("orderNotes").items { OrderNote(checkedUci(it.getString("played")), checkedUci(it.getString("expected")), it.text("text")) },
+        orderNotes = (o["orderNotes"] as? JsonArray).items { OrderNote(checkedUci(it.getValue("played").jsonPrimitive.content), checkedUci(it.getValue("expected").jsonPrimitive.content), it.text("text")) },
         guide = Guide(
             guide.text("setup"),
             line,
-            guide.optJSONArray("tests").items { GuideTest(it.text("move"), it.text("answer"), it.text("why")) },
-            guide.optJSONArray("ideas").items { GuideIdea(it.text("title"), it.text("text")) },
-            guide.optJSONArray("traps").items { trap ->
-                val moves = trap.getJSONArray("line")
-                require(moves.length() > 0) { "$id: trap line is empty" }
-                val plies = List(moves.length()) { i ->
-                    val move = moves.getJSONArray(i)
-                    Ply(checkedUci(move.getString(0)), move.getString(1), null)
+            (guide["tests"] as? JsonArray).items { GuideTest(it.text("move"), it.text("answer"), it.text("why")) },
+            (guide["ideas"] as? JsonArray).items { GuideIdea(it.text("title"), it.text("text")) },
+            (guide["traps"] as? JsonArray).items { trap ->
+                val moves = trap.getValue("line").jsonArray
+                require(moves.isNotEmpty()) { "$id: trap line is empty" }
+                val plies = moves.map { entry ->
+                    val move = entry.jsonArray
+                    Ply(checkedUci(move[0].jsonPrimitive.content), move[1].jsonPrimitive.content, null)
                 }
                 GuideTrap(trap.text("title"), plies, trap.text("why"))
             },
@@ -162,18 +161,17 @@ fun parseOpening(json: String, folder: String): Opening {
  * `read` returns an asset's text by path, so tests can read the source tree the same way the app reads its APK.
  */
 class Openings(private val read: (String) -> String) {
-    private val index = JSONObject(read("openings/index.json")).also {
-        require(it.getInt("format") == OpeningFormat) { "openings/index.json: format ${it.getInt("format")}, this app reads $OpeningFormat" }
+    private val index = Json.parseToJsonElement(read("openings/index.json")).jsonObject.also {
+        require(it.getValue("format").jsonPrimitive.int == OpeningFormat) { "openings/index.json: format ${it.getValue("format").jsonPrimitive.int}, this app reads $OpeningFormat" }
     }
 
-    val all: List<Opening> = index.getJSONArray("openings").let { ids ->
-        List(ids.length()) { ids.getString(it) }.map {
-            require(OpeningSlug.matches(it)) { "openings/index.json: invalid opening id $it" }
-            parseOpening(read("openings/$it/opening.json"), it)
-        }
+    val all: List<Opening> = index.getValue("openings").jsonArray.map { entry ->
+        val id = entry.jsonPrimitive.content
+        require(OpeningSlug.matches(id)) { "openings/index.json: invalid opening id $id" }
+        parseOpening(read("openings/$id/opening.json"), id)
     }
 
-    val default: Opening = byId(index.getString("default")) ?: error("openings/index.json: the default isn't listed")
+    val default: Opening = byId(index.getValue("default").jsonPrimitive.content) ?: error("openings/index.json: the default isn't listed")
 
     init {
         require(all.map { it.id }.toSet().size == all.size) { "openings/index.json lists an opening twice" }

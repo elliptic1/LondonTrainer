@@ -1,6 +1,6 @@
-package app.londontrainer
+package com.tbse.london
 
-import org.json.JSONObject
+import kotlinx.serialization.json.*
 import kotlin.random.Random
 
 class Reply(val uci: String, val san: String, val weight: Int, val next: Int)
@@ -54,7 +54,7 @@ class Repertoire(val nodes: List<Node>, val groups: List<Group>, val first: List
     val keys = List(nodes.size) { before[it]!!.key() }
 
     /** One node per position: the same position can be reached at different move numbers. */
-    val idByKey: Map<String, Int> = HashMap<String, Int>().also { m -> keys.forEachIndexed { i, k -> m.putIfAbsent(k, i) } }
+    val idByKey: Map<String, Int> = HashMap<String, Int>().also { m -> keys.forEachIndexed { i, k -> if (k !in m) m[k] = i } }
 
     /** Average moves of a line that exist from each node on: the most a player could know. */
     val fullDepth = movesKnown(nodes) { true }
@@ -95,50 +95,45 @@ class Repertoire(val nodes: List<Node>, val groups: List<Group>, val first: List
     }
 }
 
+private fun parseReply(entry: JsonElement): Reply {
+    val r = entry.jsonArray
+    return Reply(r[0].jsonPrimitive.content, r[1].jsonPrimitive.content, r[2].jsonPrimitive.int, r[3].jsonPrimitive.int)
+}
+
 fun parseRepertoire(json: String, allowLegacyFormat: Boolean = true): Repertoire {
-    val root = JSONObject(json)
-    require((allowLegacyFormat && !root.has("format")) || root.getInt("format") == OpeningFormat) {
+    val root = Json.parseToJsonElement(json).jsonObject
+    require((allowLegacyFormat && "format" !in root) || root.getValue("format").jsonPrimitive.int == OpeningFormat) {
         "Unsupported repertoire format"
     }
-    val nodes = root.getJSONArray("nodes")
-    val groups = root.getJSONArray("groups")
-    val first = root.optJSONArray("first")
-    require(nodes.length() > 0) { "Empty repertoire" }
+    val nodes = root.getValue("nodes").jsonArray
+    require(nodes.isNotEmpty()) { "Empty repertoire" }
     return Repertoire(
-        List(nodes.length()) { i ->
-            val n = nodes.getJSONObject(i)
-            val alts = n.optJSONArray("a")
-            val rej = n.optJSONObject("r")
-            val replies = n.getJSONArray("b")
-            val threat = n.optJSONArray("h")
+        nodes.map { entry ->
+            val n = entry.jsonObject
             Node(
-                uci = n.getString("u"),
-                san = n.getString("s"),
-                tag = n.getString("t"),
-                why = n.getString("w"),
-                alternatives = List(alts?.length() ?: 0) { alts!!.getString(it) }.toSet(),
-                rejected = rej?.keys()?.asSequence()?.associateWith {
-                    val r = rej.getJSONArray(it)
-                    Refutation(if (r.isNull(0)) null else r.getString(0), r.getInt(1), if (r.isNull(2)) null else r.getString(2))
-                } ?: emptyMap(),
-                replies = List(replies.length()) {
-                    val r = replies.getJSONArray(it)
-                    Reply(r.getString(0), r.getString(1), r.getInt(2), r.getInt(3))
+                uci = n.getValue("u").jsonPrimitive.content,
+                san = n.getValue("s").jsonPrimitive.content,
+                tag = n.getValue("t").jsonPrimitive.content,
+                why = n.getValue("w").jsonPrimitive.content,
+                alternatives = (n["a"] as? JsonArray).orEmpty().map { it.jsonPrimitive.content }.toSet(),
+                rejected = (n["r"] as? JsonObject).orEmpty().mapValues { (_, value) ->
+                    val r = value.jsonArray
+                    Refutation(r[0].jsonPrimitive.contentOrNull, r[1].jsonPrimitive.int, r.getOrNull(2)?.jsonPrimitive?.contentOrNull)
                 },
-                threat = threat?.let { Threat(it.getString(0), it.getString(1)) },
+                replies = n.getValue("b").jsonArray.map(::parseReply),
+                threat = (n["h"] as? JsonArray)?.let { Threat(it[0].jsonPrimitive.content, it[1].jsonPrimitive.content) },
             )
         },
-        List(groups.length()) { i ->
-            val g = groups.getJSONObject(i)
-            val prefix = g.getJSONArray("p")
-            Group(g.getString("n"), g.getString("d"), List(prefix.length()) { prefix.getString(it) })
+        root.getValue("groups").jsonArray.map { entry ->
+            val g = entry.jsonObject
+            val prefix = g.getValue("p").jsonArray.map { it.jsonPrimitive.content }
+            Group(g.getValue("n").jsonPrimitive.content, g.getValue("d").jsonPrimitive.content, prefix)
         },
-        List(first?.length() ?: 0) {
-            val r = first!!.getJSONArray(it)
-            Reply(r.getString(0), r.getString(1), r.getInt(2), r.getInt(3))
-        },
+        (root["first"] as? JsonArray).orEmpty().map(::parseReply),
     )
 }
+
+internal expect fun formatPawnLoss(centipawns: Int): String
 
 /**
  * Picks Black's reply: as often as real players choose it, but steered toward positions that are
@@ -189,7 +184,7 @@ fun judge(node: Node, move: String, piece: Char?, opening: Opening): Attempt {
     if (move == node.uci) return Attempt.Correct
     val planPiece = piece == null || opening.planPiece[move] == piece
     node.rejected[move]?.let { r ->
-        val pawns = "%.1f".format(r.loss / 100.0)
+        val pawns = formatPawnLoss(r.loss)
         val lead = if (planPiece) "Normally the plan, but not now" else "Not here"
         return Attempt.Wrong(
             if (r.san != null) "$lead: ${opening.opponent.label} answers ${opening.opponentMove(r.san)} costing about $pawns pawns compared with the right move."

@@ -1,4 +1,4 @@
-package app.londontrainer
+package com.tbse.london
 
 /** What changed between two boards: pieces that slid (from, to), and squares whose piece left play. */
 fun diffBoards(before: CharArray, after: CharArray): Pair<List<Pair<Int, Int>>, List<Int>> {
@@ -191,3 +191,6 @@ class Position(
         }
     }
 }
+
+/** Maps display coordinates to an a1-based board index. */
+fun squareOnScreen(col: Int, row: Int, flipped: Boolean) = ((7 - row) * 8 + col).let { if (flipped) 63 - it else it }

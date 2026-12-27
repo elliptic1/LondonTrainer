@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import org.junit.Assert.*
 import org.junit.Test
 import java.lang.reflect.Proxy
+import com.tbse.london.Grade
 
 class StorageTest {
     private val files = mutableMapOf<String, MutableMap<String, Any?>>()

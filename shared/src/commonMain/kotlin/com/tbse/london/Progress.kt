@@ -1,4 +1,4 @@
-package app.londontrainer
+package com.tbse.london
 
 /** Box 4 means the next review is at least 16 days out: the move has stuck. */
 const val MasteredBox = 4
@@ -58,4 +58,33 @@ fun moveText(plies: List<Ply>, last: Int = plies.size): String {
             else -> ply.san
         }
     }.joinToString(" ").let { if (skipped > 0) "… $it" else it }
+}
+
+/**
+ * Openings with positions due, most first, as (opening, due). Each opening on its own: one practiced
+ * today stays quiet, the others can still be due. `progress` gives an opening's cards and last practice day.
+ */
+fun pendingReviews(
+    openings: List<Opening>,
+    progress: (Opening) -> Pair<Map<String, Card>, Long>,
+    tree: (Opening) -> Repertoire,
+    today: Long,
+): List<Pair<Opening, Int>> = openings.mapNotNull { opening ->
+    val (cards, lastDay) = progress(opening)
+    if (cards.isEmpty() || lastDay == today) return@mapNotNull null
+    val due = Memory(cards).dueIds(tree(opening), today).size // the same count the home screen shows
+    if (due > 0) opening to due else null
+}.sortedByDescending { it.second }
+
+/** What the reminder says about `pending`, each opening's short name and positions due, or null to stay quiet. */
+fun reminderText(pending: List<Pair<String, Int>>): String? {
+    val due = pending.filter { it.second > 0 }
+    if (due.isEmpty()) return null
+    val counts = due.map { (name, n) -> "$n $name position${if (n == 1) "" else "s"}" }
+    val list = if (counts.size == 1) counts[0] else counts.dropLast(1).joinToString(", ") + " and " + counts.last()
+    return when {
+        due.sumOf { it.second } == 1 -> "$list is ready for review. It only takes a minute."
+        due.size == 1 -> "$list are ready for review. A few minutes keeps the ${due[0].first} fresh."
+        else -> "$list are ready for review. A few minutes keeps them fresh."
+    }
 }

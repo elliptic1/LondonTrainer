@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tbse.london.Opening
+import com.tbse.london.Side
 
 /**
  * Which opening to study: the current one, and a menu of the others grouped by the side you play.

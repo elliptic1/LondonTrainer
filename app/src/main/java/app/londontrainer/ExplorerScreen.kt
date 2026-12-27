@@ -18,6 +18,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import com.tbse.london.Arrow
+import com.tbse.london.Card
+import com.tbse.london.Course
+import com.tbse.london.MasteredBox
+import com.tbse.london.Position
+import com.tbse.london.Repertoire
+import com.tbse.london.Tone
+import com.tbse.london.branches
+import com.tbse.london.exploreOrigin
+import com.tbse.london.explorePlies
+import com.tbse.london.moveText
+import com.tbse.london.percentLabel
+import com.tbse.london.playerMoveLabel
+import com.tbse.london.replyLabel
 
 /**
  * Browse the repertoire without being tested: your move and why, then the opponent's replies by how often
@@ -66,7 +80,7 @@ fun ExplorerScreen(
                     hintFrom = -1,
                     hintTo = -1,
                     mark = null,
-                    arrows = if (atNode) rep.nodes[id].uci.let { listOf(Arrow(Position.sq(it, 0), Position.sq(it, 2), Palette.Blue)) } else emptyList(),
+                    arrows = if (atNode) rep.nodes[id].uci.let { listOf(Arrow(Position.sq(it, 0), Position.sq(it, 2), Tone.Teach)) } else emptyList(),
                     colors = colors,
                     modifier = Modifier.widthIn(max = 340.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)),
                     flipped = opening.side.boardFlipped,

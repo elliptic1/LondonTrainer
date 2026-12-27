@@ -1,4 +1,4 @@
-package app.londontrainer
+package com.tbse.london
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -119,3 +119,13 @@ fun migrateCards(keys: List<String>, seen: Set<String>, missed: Set<String>, tod
     }.groupBy({ it.first }, { it.second }).mapValues { (_, cards) ->
         cards.minBy { it.box } // preserve a lapse when two old nodes reached the same position
     }
+
+/** Settings (sound, teaching, board, chosen opening) live here, and so does London's progress, from before other openings. */
+const val SettingsFile = "trainer"
+
+/**
+ * Where an opening's progress is saved. Every opening has its own file with the same keys, so nothing is shared
+ * between openings. London keeps the file and keys that 2.0 and 2.1 wrote: an upgrade migrates nothing.
+ * Never rename a shipped opening's id: its progress is found by it.
+ */
+fun progressFile(openingId: String) = if (openingId == LondonId) SettingsFile else "$SettingsFile-$openingId"

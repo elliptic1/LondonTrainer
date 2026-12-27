@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import com.tbse.london.Course
+import com.tbse.london.Group
+import com.tbse.london.Opening
 
 @Composable
 fun Page(content: @Composable ColumnScope.() -> Unit) {

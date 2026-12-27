@@ -1,12 +1,11 @@
-package app.londontrainer
+package com.tbse.london
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class ProgressTest {
-    private val rep by lazy { parseRepertoire(File("src/main/assets/openings/london/repertoire.json").readText()) }
+    private val rep by lazy { parseRepertoire(asset("openings/london/repertoire.json")) }
     private val today = 100L
 
     @Test fun statsSortPositionsIntoStagesAndIgnoreUnknownKeys() {

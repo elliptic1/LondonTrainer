@@ -49,6 +49,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import com.tbse.london.Arrow
+import com.tbse.london.Mark
+import com.tbse.london.Position
+import com.tbse.london.Tone
+import com.tbse.london.diffBoards
+import com.tbse.london.squareOnScreen
 
 private const val SlideMs = 110
 private const val LiftMs = 70
@@ -74,12 +80,6 @@ private val PieceArt = mapOf(
     'b' to R.drawable.piece_bb, 'n' to R.drawable.piece_bn, 'p' to R.drawable.piece_bp,
 )
 
-/** A verdict shown as a badge on the square the piece went (or tried to go) to. */
-class Mark(val square: Int, val tone: Tone)
-
-/** Points out a move: what to play, or what Black has in mind. */
-class Arrow(val from: Int, val to: Int, val color: Color)
-
 /** Positions are in squares from the board's top left, so they survive a resize. */
 private class Flight(val piece: Char, val square: Int, val start: Offset, val end: Offset, val scale: Float)
 
@@ -90,9 +90,6 @@ private class Motion(val flights: List<Flight>, val fading: List<Pair<Int, Char>
 
 /** The piece that just left the finger, where it was and how big it was drawn. */
 private class Release(val from: Int, val at: Offset, val scale: Float)
-
-/** The square drawn at screen column `col` and row `row` (row 0 at the top): a1 bottom left, or h8 when flipped. */
-internal fun squareOnScreen(col: Int, row: Int, flipped: Boolean) = ((7 - row) * 8 + col).let { if (flipped) 63 - it else it }
 
 /** Square centers in squares from the board's top left. Flipped puts Black at the bottom. */
 private fun center(s: Int, flipped: Boolean) = (if (flipped) 63 - s else s).let { Offset(it % 8 + 0.5f, 7 - it / 8 + 0.5f) }
@@ -317,7 +314,7 @@ private fun DrawScope.drawArrow(a: Arrow, cell: Float, flipped: Boolean) {
     val along = (to - from) / (to - from).getDistance()
     val across = Offset(-along.y, along.x)
     val neck = to - along * (cell * 0.42f)
-    val color = a.color.copy(alpha = 0.85f)
+    val color = a.tone.color.copy(alpha = 0.85f)
     drawLine(color, from + along * (cell * 0.28f), neck, cell * 0.15f)
     drawPath(
         Path().apply {

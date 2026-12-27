@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "LondonTrainer"
-include(":app")
+include(":app", ":shared")

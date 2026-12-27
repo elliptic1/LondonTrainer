@@ -1,5 +1,7 @@
-package app.londontrainer
+package com.tbse.london
 
+
+import kotlin.math.roundToLong
 /** One of Black's answers at a node, with how often real players chose it. */
 class Branch(val reply: Reply, val share: Double)
 
@@ -24,7 +26,7 @@ fun playerMoveLabel(plies: List<Ply>, san: String) = "${plies.size / 2 + 1}${if 
 fun percentLabel(share: Double): String = when {
     share <= 0.0 -> "0%"
     share < 0.01 -> "<1%"
-    else -> "${Math.round(share * 100)}%"
+    else -> "${(share * 100).roundToLong()}%"
 }
 
 /** The plies played to reach the node after the opponent's `prefix`, including the player's own moves. */

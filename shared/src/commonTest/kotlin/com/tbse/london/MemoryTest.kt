@@ -1,17 +1,17 @@
-package app.londontrainer
+package com.tbse.london
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class MemoryTest {
     @Test fun cleanAnswersSpaceOutReviews() {
         val first = review(null, Grade.Clean, 100)
         assertEquals(1, first.box)
-        assertEquals(101, first.due)
+        assertEquals(101L, first.due)
         val second = review(first, Grade.Clean, 101)
         assertEquals(2, second.box)
-        assertEquals(104, second.due)
+        assertEquals(104L, second.due)
     }
 
     @Test fun replayingEarlyProvesNothing() {
@@ -23,14 +23,14 @@ class MemoryTest {
     @Test fun aMissStartsOverAndComesBackToday() {
         val missed = review(Card(5, 100, lapses = 2), Grade.Missed, 100)
         assertEquals(0, missed.box)
-        assertEquals(100, missed.due)
+        assertEquals(100L, missed.due)
         assertEquals(3, missed.lapses)
     }
 
     @Test fun hardHoldsTheBoxAndTriesAgainTomorrow() {
         val held = review(Card(3, 100), Grade.Hard, 100)
         assertEquals(3, held.box)
-        assertEquals(101, held.due)
+        assertEquals(101L, held.due)
     }
 
     @Test fun intervalsTopOutInsteadOfOverflowing() {
@@ -38,7 +38,7 @@ class MemoryTest {
         var day = 0L
         repeat(20) {
             card = review(card, Grade.Clean, day)
-            day = card!!.due
+            day = card.due
         }
         assertEquals(6, card!!.box)
     }
@@ -47,7 +47,7 @@ class MemoryTest {
         val memory = Memory()
         memory.teach("k", 100)
         assertEquals(0, memory.cards.getValue("k").box)
-        assertEquals(100, memory.cards.getValue("k").due)
+        assertEquals(100L, memory.cards.getValue("k").due)
     }
 
     @Test fun teachingNeverOverwritesProgress() {
@@ -75,7 +75,7 @@ class MemoryTest {
         memory.grade("def", Grade.Missed, 100)
         val loaded = parseCards(memory.serialize())
         assertEquals(1, loaded.getValue("abc").box)
-        assertEquals(101, loaded.getValue("abc").due)
+        assertEquals(101L, loaded.getValue("abc").due)
         assertEquals(1, loaded.getValue("def").lapses)
     }
 
@@ -118,7 +118,7 @@ class MemoryTest {
         assertEquals(0, cards.getValue("a").box)
         assertEquals(1, cards.getValue("a").lapses)
         assertEquals(1, cards.getValue("b").box)
-        assertEquals(100, cards.getValue("b").due)
+        assertEquals(100L, cards.getValue("b").due)
     }
 
     @Test fun openingReadinessIncludesTheMovesBeforeItsShortcut() {

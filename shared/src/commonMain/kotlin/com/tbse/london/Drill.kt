@@ -1,10 +1,9 @@
-package app.londontrainer
+package com.tbse.london
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -22,14 +21,20 @@ enum class Phase { Yours, Black, Punish, Answered, Done }
 
 enum class Fx { Move, Capture, Castle, Wrong, Right, Done }
 
-enum class Tone(val title: String, val color: Color) {
-    Info("Your move", Palette.Raised),
-    Teach("New position", Palette.Blue),
-    Good("Correct", Palette.Green),
-    Adjust("Good adjustment", Palette.Blue),
-    Warn("Not quite", Palette.Yellow),
-    Bad("Not this time", Palette.Bad),
+enum class Tone(val title: String) {
+    Info("Your move"),
+    Teach("New position"),
+    Good("Correct"),
+    Adjust("Good adjustment"),
+    Warn("Not quite"),
+    Bad("Not this time"),
 }
+
+/** A verdict badge for the destination of an attempted move. */
+class Mark(val square: Int, val tone: Tone)
+
+/** A suggested move or an opponent threat. */
+class Arrow(val from: Int, val to: Int, val tone: Tone)
 
 data class Feedback(val text: String, val tone: Tone, val title: String = tone.title)
 
@@ -136,7 +141,7 @@ class Drill(
         if (teaching) feedback = Feedback("${rep.nodes[id].san}. ${rep.nodes[id].why}", Tone.Teach)
     }
 
-    private fun arrow(uci: String, tone: Tone) = Arrow(Position.sq(uci, 0), Position.sq(uci, 2), tone.color)
+    private fun arrow(uci: String, tone: Tone) = Arrow(Position.sq(uci, 0), Position.sq(uci, 2), tone)
 
     private fun move(ply: Ply) {
         position = position.play(ply.uci)
@@ -148,7 +153,7 @@ class Drill(
     private fun miss() {
         if (slip != Grade.Missed) memory.grade(key, Grade.Missed, today)
         slip = Grade.Missed
-        missedAt.putIfAbsent(nodeId, steps.size / 2 + 1)
+        if (nodeId !in missedAt) missedAt[nodeId] = steps.size / 2 + 1
     }
 
     /** True if the piece stays where it was put, for now at least. */

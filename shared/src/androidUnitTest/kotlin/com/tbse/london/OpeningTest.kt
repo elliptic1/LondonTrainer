@@ -1,4 +1,4 @@
-package app.londontrainer
+package com.tbse.london
 
 import org.json.JSONObject
 import org.junit.Assert.*

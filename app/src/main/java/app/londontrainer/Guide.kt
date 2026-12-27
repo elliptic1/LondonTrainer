@@ -18,6 +18,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tbse.london.Course
+import com.tbse.london.Position
+import com.tbse.london.Side
+import com.tbse.london.moveText
 
 /** The opening's setup on a board, the opponent's usual tests and what to do once the setup is in: all from its manifest. */
 @Composable
