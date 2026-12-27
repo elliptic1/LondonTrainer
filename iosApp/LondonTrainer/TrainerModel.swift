@@ -1,0 +1,212 @@
+import AVFoundation
+import Observation
+import Shared
+import SwiftUI
+import UserNotifications
+
+enum Page: String, Hashable {
+    case home = "Home", guide = "Guide", settings = "Settings"
+    case progress = "Progress", explore = "Explore", drill = "Drill"
+}
+
+enum TrainerAssets {
+    static func read(_ path: String) -> String {
+        guard let root = Bundle.main.resourceURL,
+              let json = try? String(contentsOf: root.appending(path: path), encoding: .utf8) else {
+            preconditionFailure("Missing bundled opening resource: \(path)")
+        }
+        return json
+    }
+}
+
+enum TrainerStorage {
+    static let settings = "trainer"
+
+    static func values(_ key: String) -> [String: Any] {
+        UserDefaults.standard.dictionary(forKey: key) ?? [:]
+    }
+
+    static func update(_ key: String, _ changes: [String: Any]) {
+        UserDefaults.standard.set(values(key).merging(changes) { _, new in new }, forKey: key)
+    }
+
+    static func memory(_ id: String, onChange: @escaping () -> Void) -> Memory {
+        let key = MemoryKt.progressFile(openingId: id)
+        let stored = values(key)
+        return Memory(
+            cards: MemoryKt.parseCards(saved: stored["cards"] as? String ?? ""),
+            streak: stored["streak"] as? Int32 ?? 0,
+            lastDay: stored["lastDay"] as? Int64 ?? .min,
+            lines: stored["lines"] as? Int32 ?? 0,
+            cleanLines: stored["cleanLines"] as? Int32 ?? 0
+        ) { memory in
+            update(key, [
+                "cards": memory.serialize(), "streak": memory.streak,
+                "lastDay": memory.lastDay, "lines": memory.lines, "cleanLines": memory.cleanLines
+            ])
+            onChange()
+        }
+    }
+}
+
+@Observable @MainActor
+final class TrainerModel {
+    let openings = Openings(read: TrainerAssets.read)
+    let offered: [Opening]
+    var opening: Opening
+    var course: Course?
+    var page: Page = .home {
+        didSet { if page != oldValue { analytics.screen(page.rawValue) } }
+    }
+    var drill: DrillModel?
+    private(set) var progressRevision = 0
+    var today = TrainerModel.epochDay()
+    var sound: Bool { didSet { save("sound", sound) } }
+    var teach: Bool { didSet { save("teach", teach) } }
+    var board: Int { didSet { save("board", board) } }
+
+    private var courses: [String: Course] = [:]
+    private var analytics: TrainerAnalytics
+    private let audio = MoveAudio()
+
+    init() {
+        let settings = TrainerStorage.values(TrainerStorage.settings)
+        #if DEBUG
+        let withIncomplete = true
+        #else
+        let withIncomplete = false
+        #endif
+        let choices = openings.offered(withIncomplete: withIncomplete)
+        let selected = openings.choose(saved: settings["opening"] as? String, offered: choices)
+        offered = choices
+        opening = selected
+        analytics = TrainerAnalytics(opening: selected.id)
+        sound = settings["sound"] as? Bool ?? true
+        teach = settings["teach"] as? Bool ?? true
+        board = min(max(0, settings["board"] as? Int ?? 0), BoardTheme.all.count - 1)
+        analytics.screen(Page.home.rawValue)
+    }
+
+    static func epochDay(_ date: Date = .now) -> Int64 {
+        let local = TimeZone.current.secondsFromGMT(for: date)
+        return Int64(floor((date.timeIntervalSince1970 + Double(local)) / 86_400))
+    }
+
+    private func save(_ key: String, _ value: Any) {
+        TrainerStorage.update(TrainerStorage.settings, [key: value])
+    }
+
+    func loadCourse() async {
+        let selected = opening
+        if let cached = courses[selected.id] {
+            course = cached
+            return
+        }
+        let registry = openings
+        let tree = await Task.detached(priority: .userInitiated) { registry.tree(opening: selected) }.value
+        guard !Task.isCancelled, opening.id == selected.id else { return }
+        let memory = TrainerStorage.memory(selected.id) { [weak self] in
+            self?.progressRevision += 1
+            ReviewReminders.refresh()
+        }
+        let loaded = Course(opening: selected, rep: tree, memory: memory)
+        courses[selected.id] = loaded
+        course = loaded
+    }
+
+    func select(_ choice: Opening) {
+        guard choice.id != opening.id, offered.contains(where: { $0.id == choice.id }) else { return }
+        opening = choice
+        course = courses[choice.id]
+        save("opening", choice.id)
+        analytics.openingSelected(choice.id)
+    }
+
+    var due: [KotlinInt] {
+        _ = progressRevision
+        guard let course else { return [] }
+        return course.memory.dueIds(rep: course.rep, today: today)
+    }
+
+    func review() {
+        guard !due.isEmpty else { return }
+        start(SessionReview(queue: Array(due.prefix(12)), title: "Review"))
+    }
+
+    func start(_ session: any Session) {
+        guard let course else { return }
+        analytics.lessonStart(session)
+        let model = DrillModel()
+        model.drill = IosBridgeKt.iosDrill(course: course, session: session, teach: teach, today: today) {
+            [weak self, weak model] fx in
+            guard let self, let model, self.drill === model, let drill = model.drill else { return }
+            model.revision += 1
+            if self.sound { self.audio.play(fx) }
+            switch fx {
+            case .right:
+                if model.taught == drill.learned {
+                    self.analytics.quizAnswer(correct: true, hinted: drill.hints > 0)
+                }
+                model.taught = drill.learned
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case .wrong:
+                self.analytics.quizAnswer(correct: false)
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+            case .done:
+                self.analytics.finished(drill)
+            default: break
+            }
+        }
+        drill = model
+        page = .drill
+    }
+
+    func home() {
+        page = .home
+        drill = nil
+    }
+}
+
+@Observable @MainActor
+final class DrillModel {
+    var drill: Drill!
+    var revision = 0
+    var taught: Int32 = 0
+
+    func update(_ action: () -> Void) {
+        action()
+        revision += 1
+    }
+
+    func advance() async {
+        switch drill.phase {
+        case .black:
+            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            drill.blackMoves()
+        case .punish:
+            // Shared owns both the temporary refutation and the restoration of the original board.
+            try? await drill.playPunishment()
+        default:
+            return
+        }
+        revision += 1
+    }
+}
+
+@MainActor
+private final class MoveAudio {
+    private var players: [String: AVAudioPlayer] = [:]
+
+    init() {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+    }
+
+    func play(_ effect: Fx) {
+        let name = "fx_\(effect.name.lowercased())"
+        if players[name] == nil, let url = Bundle.main.url(forResource: name, withExtension: "wav") {
+            players[name] = try? AVAudioPlayer(contentsOf: url)
+        }
+        players[name]?.currentTime = 0
+        players[name]?.play()
+    }
+}

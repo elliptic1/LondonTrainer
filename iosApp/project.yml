@@ -1,0 +1,49 @@
+name: LondonTrainer
+options:
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    exactVersion: 12.12.0
+targets:
+  LondonTrainer:
+    type: application
+    platform: iOS
+    sources:
+      - path: LondonTrainer
+        excludes: [Info.plist]
+    dependencies:
+      - package: Firebase
+        product: FirebaseAnalyticsCore
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: CTKW36F3GP
+        PRODUCT_BUNDLE_IDENTIFIER: com.tbse.london
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "2.2"
+        CURRENT_PROJECT_VERSION: 8
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: LondonTrainer/Info.plist
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        SWIFT_VERSION: "5.0"
+        FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
+        OTHER_LDFLAGS: ["$(inherited)", "-ObjC", "-framework", Shared]
+    preBuildScripts:
+      - name: Build Shared Kotlin Framework
+        script: /bin/sh "$SRCROOT/scripts/build-shared.sh"
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Copy Android Opening, Piece and Sound Resources
+        script: /bin/sh "$SRCROOT/scripts/copy-assets.sh"
+        basedOnDependencyAnalysis: false
+schemes:
+  LondonTrainer:
+    build:
+      targets:
+        LondonTrainer: all
+    run:
+      config: Debug
+    archive:
+      config: Release

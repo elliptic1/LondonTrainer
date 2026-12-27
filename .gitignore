@@ -13,3 +13,8 @@ tools/freq.json
 *.jks
 *.keystore
 *play-service-account*.json
+
+# Xcode local state
+DerivedData/
+xcuserdata/
+*.xcuserstate
