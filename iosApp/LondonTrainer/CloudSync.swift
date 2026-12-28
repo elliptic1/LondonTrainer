@@ -31,6 +31,12 @@ final class CloudSync {
         get { TrainerStorage.values(Self.settings)["paused"] as? Bool ?? false }
         set { TrainerStorage.update(Self.settings, ["paused": newValue]) }
     }
+    /// Whether an iCloud account is known to have been behind those saves. iOS also keeps a save while signed out,
+    /// and signing in for the first time after that isn't an account switch.
+    private var hadAccount: Bool {
+        get { TrainerStorage.values(Self.settings)["account"] as? Bool ?? false }
+        set { if newValue != hadAccount { TrainerStorage.update(Self.settings, ["account": newValue]) } }
+    }
 
     init() {
         enabled = TrainerStorage.values(Self.settings)["enabled"] as? Bool ?? true
@@ -79,7 +85,8 @@ final class CloudSync {
             status = .unreadable
             return
         }
-        let mine = ids
+        if reason == .serverchange { hadAccount = true }
+        let mine = hadAccount ? ids : []
         guard force || CloudSaveKt.maySync(mine: mine, cloud: cloud?.ids, reason: reason, paused: paused) else {
             if reason == .accountchange { paused = true }
             status = cloud == nil ? .noSave : .otherSave
@@ -94,6 +101,7 @@ final class CloudSync {
         model.absorb(merged)
         busy = false
         ids = merged.ids
+        if FileManager.default.ubiquityIdentityToken != nil { hadAccount = true }
         paused = false
         status = .ready
         guard upload, cloud.map({ !$0.isEqual(merged) }) ?? true else { return }

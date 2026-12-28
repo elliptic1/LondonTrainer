@@ -37,8 +37,14 @@ enum TrainerStorage {
         let saved = stored["state"] as? String
         let state = saved.flatMap { CloudSaveKt.decodePlayer(text: $0) }
         if let saved, state == nil { update(key, ["unreadable": saved]) } // never throw progress away
-        return Player(state: state ?? PlayerKt.seedPlayer(memory: seed, device: device), device: device) { state, device in
+        let save = { (state: PlayerState, device: String) in
             update(key, ["state": CloudSaveKt.encodePlayer(state: state), "device": device])
+        }
+        let first = state ?? PlayerKt.seedPlayer(memory: seed, device: device)
+        // Saved right away: seeding again under a new device id would count old practice twice in a cloud save.
+        if state == nil { save(first, device) }
+        return Player(state: first, device: device) { state, device in
+            save(state, device)
             onChange()
         }
     }

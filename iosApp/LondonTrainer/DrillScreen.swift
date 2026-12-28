@@ -22,7 +22,9 @@ struct DrillScreen: View {
                 VStack(spacing: 10) {
                     moves(drill)
                         .frame(maxWidth: 620)
-                    boardArea(drill, limit: min(geometry.size.width - 20, max(100, geometry.size.height - 190), 540))
+                    // Once a run is over, what happened and what it earned need the room.
+                    boardArea(drill, limit: min(geometry.size.width - 20, max(100, geometry.size.height - (drill.phase == .done ? 330 : 190)), 540))
+                        .layoutPriority(1)
                     ScrollView {
                         details(drill, showMoves: false)
                             .frame(maxWidth: 620)
@@ -34,7 +36,9 @@ struct DrillScreen: View {
             }
         }
         .background(Palette.felt)
-        .safeAreaInset(edge: .bottom) { controls(drill).padding(10).background(Palette.panel) }
+        .safeAreaInset(edge: .bottom) {
+            if hasControls(drill) { controls(drill).padding(10).background(Palette.panel) }
+        }
         .task(id: drill.phase) { await session.advance() }
     }
 
@@ -64,7 +68,7 @@ struct DrillScreen: View {
     }
 
     @ViewBuilder private func moves(_ drill: Drill) -> some View {
-        if drill.session is SessionBlitz { BlitzBar(drill: drill, deadline: session.deadline) }
+        if drill.session is SessionBlitz { BlitzBar(score: drill.score, best: max(drill.previousBest, drill.score), over: drill.phase == .done, deadline: session.deadline) }
         else { moveList(drill) }
     }
 
@@ -101,6 +105,7 @@ struct DrillScreen: View {
                     }
                 }
             }
+            if drill.phase == .done, !model.player.news.isEmpty { rewards(drill) }
             VStack(alignment: .leading, spacing: 6) {
                 Text(feedback.title).font(.headline).foregroundStyle(Palette.color(feedback.tone))
                 Text(feedback.text).fixedSize(horizontal: false, vertical: true)
@@ -108,10 +113,18 @@ struct DrillScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(Palette.panel, in: RoundedRectangle(cornerRadius: 10))
-            if drill.phase == .done {
-                RewardsCard(news: model.player.news, earned: drill.earned, state: model.player.state)
-            }
+            if drill.phase == .done, model.player.news.isEmpty { rewards(drill) }
         }
+    }
+
+    private func rewards(_ drill: Drill) -> some View {
+        RewardsCard(news: model.player.news, earned: drill.earned, state: model.player.state)
+    }
+
+    /// Blitz has no buttons until it's over, and neither does a Hard mode review until each answer.
+    private func hasControls(_ drill: Drill) -> Bool {
+        drill.phase == .done || drill.phase == .answered || drill.session is SessionLine ||
+            !(drill.hard || drill.session is SessionBlitz)
     }
 
     private func controls(_ drill: Drill) -> some View {
@@ -205,21 +218,23 @@ struct DrillScreen: View {
 
 /// The clock, the run so far and the best run.
 private struct BlitzBar: View {
-    let drill: Drill
+    let score: Int32
+    let best: Int32
+    let over: Bool
     let deadline: Date?
 
     var body: some View {
         let limit = Double(DrillKt.BlitzSeconds)
         VStack(spacing: 6) {
             HStack {
-                Label("\(drill.score)", systemImage: "bolt.fill").font(.title2.bold()).foregroundStyle(Palette.yellow)
-                    .accessibilityLabel("Streak \(drill.score)")
+                Label("\(score)", systemImage: "bolt.fill").font(.title2.bold()).foregroundStyle(Palette.yellow)
+                    .accessibilityLabel("Streak \(score)")
                 Spacer()
-                Text("Best \(max(drill.previousBest, drill.score))").foregroundStyle(.secondary)
+                Text("Best \(best)").foregroundStyle(.secondary)
             }
             .monospacedDigit()
             TimelineView(.animation(paused: deadline == nil)) { context in
-                let left = deadline.map { max(0, $0.timeIntervalSince(context.date)) } ?? (drill.phase == .done ? 0 : limit)
+                let left = deadline.map { max(0, $0.timeIntervalSince(context.date)) } ?? (over ? 0 : limit)
                 HStack {
                     ProgressView(value: min(left, limit), total: limit).tint(left < 3 ? Palette.bad : Palette.green)
                     Text("\(Int(left.rounded(.up)))s").font(.headline).monospacedDigit().frame(width: 32, alignment: .trailing)

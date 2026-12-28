@@ -1,5 +1,6 @@
 package com.tbse.london
 
+import kotlin.math.pow
 import kotlin.random.Random
 
 /** Box 4 means the next review is at least 16 days out: the move has stuck. */
@@ -51,6 +52,9 @@ fun weakSpots(rep: Repertoire, cards: Map<String, Card>, limit: Int = WeakSpotSi
 /** How many positions one Branch Drill covers. */
 const val BranchSize = 10
 
+/** A Branch Drill only introduces positions that come up in at least 1 of 500 typical games. */
+private const val CommonReach = 0.002
+
 /** How often a typical game reaches each node, following Black's reply frequencies. */
 fun reach(rep: Repertoire): DoubleArray {
     val chance = DoubleArray(rep.nodes.size)
@@ -70,11 +74,14 @@ fun reach(rep: Repertoire): DoubleArray {
  */
 fun branchQueue(rep: Repertoire, cards: Map<String, Card>, today: Long, size: Int = BranchSize, rng: Random = Random): List<Int> {
     val chance = reach(rep)
-    val pool = rep.nodes.indices.filter { rep.nodes[it].tag != "plan" && chance[it] > 0 }.toMutableList()
+    val pool = rep.nodes.indices.filter { id ->
+        rep.nodes[id].tag != "plan" && (chance[id] >= CommonReach || cards[rep.keys[id]]?.let { it.due <= today || it.lapses > 0 } == true)
+    }.toMutableList()
     val weight = DoubleArray(rep.nodes.size)
     for (id in pool) {
         val card = cards[rep.keys[id]]
-        weight[id] = chance[id] * when {
+        // Thousands of rare positions would otherwise crowd out the few common ones.
+        weight[id] = chance[id].pow(1.5) * when {
             card == null -> 2.0
             card.lapses > 0 && card.box < MasteredBox -> if (card.due <= today) 40.0 else 12.0
             card.due <= today -> 20.0
