@@ -7,7 +7,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** A position in spaced repetition: `box` 0 means not yet played from memory. */
-class Card(val box: Int, val due: Long, val lapses: Int = 0)
+data class Card(
+    val box: Int,
+    val due: Long,
+    val lapses: Int = 0,
+    /** The day of the last miss, or 0 if there's none on record (progress from before 2.3 doesn't say). */
+    val missed: Long = 0,
+) : Comparable<Card> {
+    /**
+     * Every answer moves a card up in this order, so of two saves of one card the larger is the later. When two
+     * devices went separate ways, the latest miss counts, and after that the most that was proven.
+     */
+    override fun compareTo(other: Card) = compareValuesBy(this, other, { it.missed }, { it.lapses }, { it.box }, { it.due })
+}
+
+fun mergeCards(a: Map<String, Card>, b: Map<String, Card>): Map<String, Card> =
+    a + b.mapValues { (key, card) -> a[key]?.let { maxOf(it, card) } ?: card }
 
 enum class Grade { Clean, Hard, Missed }
 
@@ -18,11 +33,11 @@ private val Intervals = intArrayOf(0, 1, 3, 7, 16, 35, 90)
 fun review(card: Card?, grade: Grade, today: Long): Card {
     val box = card?.box ?: 0
     val lapses = card?.lapses ?: 0
-    if (grade == Grade.Missed) return Card(0, today, lapses + 1)
+    if (grade == Grade.Missed) return Card(0, today, lapses + 1, today)
     if (card != null && card.due > today) return card
-    if (grade == Grade.Hard) return Card(box, today + 1, lapses)
+    if (grade == Grade.Hard) return Card(box, today + 1, lapses, card?.missed ?: 0)
     val up = minOf(box + 1, Intervals.lastIndex)
-    return Card(up, today + Intervals[up], lapses)
+    return Card(up, today + Intervals[up], lapses, card?.missed ?: 0)
 }
 
 class Memory(
@@ -99,7 +114,27 @@ class Memory(
 
     fun movesKnownFromStart(rep: Repertoire) = rep.overall(movesKnown(rep.nodes) { (cards[rep.keys[it]]?.box ?: 0) >= 1 })
 
-    fun serialize() = cards.entries.joinToString(",") { (k, c) -> "$k:${c.box}:${c.due}:${c.lapses}" }
+    fun serialize() = serializeCards(cards)
+
+    fun snapshot() = SavedMemory(cards, streak, lastDay, lines, cleanLines)
+
+    /** Takes in another save of the same progress. */
+    fun absorb(other: SavedMemory) {
+        val mine = snapshot()
+        val merged = mine.merge(other)
+        if (merged == mine) return
+        cards = merged.cards
+        streak = merged.streak
+        lastDay = merged.lastDay
+        lines = merged.lines
+        cleanLines = merged.cleanLines
+        persist(this)
+    }
+}
+
+/** The last miss is a fifth field, left out when there's none; versions before 2.3 ignore it. */
+fun serializeCards(cards: Map<String, Card>) = cards.entries.joinToString(",") { (k, c) ->
+    "$k:${c.box}:${c.due}:${c.lapses}" + if (c.missed != 0L) ":${c.missed}" else ""
 }
 
 /** Skips anything unreadable: a bad entry shouldn't cost the player the rest of their progress. */
@@ -108,7 +143,7 @@ fun parseCards(saved: String): Map<String, Card> = saved.split(",").mapNotNull {
     val box = p.getOrNull(1)?.toIntOrNull()
     val due = p.getOrNull(2)?.toLongOrNull()
     val lapses = p.getOrNull(3)?.toIntOrNull()
-    if (box == null || box !in 0..Intervals.lastIndex || due == null || lapses == null || lapses < 0 || p[0].isBlank()) null else p[0] to Card(box, due, lapses)
+    if (box == null || box !in 0..Intervals.lastIndex || due == null || lapses == null || lapses < 0 || p[0].isBlank()) null else p[0] to Card(box, due, lapses, p.getOrNull(4)?.toLongOrNull() ?: 0)
 }.toMap()
 
 /** Old node ids are meaningful only alongside the exact repertoire that created them. */

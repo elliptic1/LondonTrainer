@@ -1,5 +1,8 @@
 package com.tbse.london
 
+import kotlin.math.pow
+import kotlin.random.Random
+
 /** Box 4 means the next review is at least 16 days out: the move has stuck. */
 const val MasteredBox = 4
 
@@ -45,6 +48,57 @@ fun weakSpots(rep: Repertoire, cards: Map<String, Card>, limit: Int = WeakSpotSi
     .sortedWith(compareBy({ it.second.box }, { -it.second.lapses }, { it.first }))
     .take(limit)
     .map { it.first }
+
+/** How many positions one Branch Drill covers. */
+const val BranchSize = 10
+
+/** A Branch Drill only introduces positions that come up in at least 1 of 500 typical games. */
+private const val CommonReach = 0.002
+
+/** How often a typical game reaches each node, following Black's reply frequencies. */
+fun reach(rep: Repertoire): DoubleArray {
+    val chance = DoubleArray(rep.nodes.size)
+    fun spread(share: Double, replies: List<Reply>) {
+        val total = replies.sumOf { it.weight }
+        if (total > 0) for (r in replies) chance[r.next] += share * r.weight / total
+    }
+    if (rep.playsWhite) chance[0] = 1.0 else spread(1.0, rep.first)
+    for (i in rep.nodes.indices) spread(chance[i], rep.nodes[i].replies) // children have higher ids than parents
+    return chance
+}
+
+/**
+ * Positions for a Branch Drill: only ones where Black's last move calls for something other than the standard
+ * plan. Common replies come up most, and due and weak positions more than their share. One answer
+ * (Bg3 against ...Bd6 comes up in many orders) fills at most two places.
+ */
+fun branchQueue(rep: Repertoire, cards: Map<String, Card>, today: Long, size: Int = BranchSize, rng: Random = Random): List<Int> {
+    val chance = reach(rep)
+    val pool = rep.nodes.indices.filter { id ->
+        rep.nodes[id].tag != "plan" && (chance[id] >= CommonReach || cards[rep.keys[id]]?.let { it.due <= today || it.lapses > 0 } == true)
+    }.toMutableList()
+    val weight = DoubleArray(rep.nodes.size)
+    for (id in pool) {
+        val card = cards[rep.keys[id]]
+        // Thousands of rare positions would otherwise crowd out the few common ones.
+        weight[id] = chance[id].pow(1.5) * when {
+            card == null -> 2.0
+            card.lapses > 0 && card.box < MasteredBox -> if (card.due <= today) 40.0 else 12.0
+            card.due <= today -> 20.0
+            else -> 1.0
+        }
+    }
+    val out = ArrayList<Int>()
+    while (out.size < size && pool.isNotEmpty()) {
+        var roll = rng.nextDouble() * pool.sumOf { weight[it] }
+        val pick = pool.firstOrNull { id -> weight[id].let { roll -= it; roll < 0 } } ?: pool.last()
+        out += pick
+        pool.remove(pick)
+        val san = rep.nodes[pick].san
+        if (out.count { rep.nodes[it].san == san } >= 2) pool.removeAll { rep.nodes[it].san == san }
+    }
+    return out
+}
 
 /** "1.d4 d5 2.Bf4 c5": the moves leading to a node, numbered. */
 fun moveText(plies: List<Ply>, last: Int = plies.size): String {

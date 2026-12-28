@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0F27D329B39980B3D7DF37F7 /* QuestScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50B11A810BB8D90BFDED1FD /* QuestScreens.swift */; };
 		0F4D8AC09280BC456BECF61C /* DrillScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3201F5FD37B4041F02E4B590 /* DrillScreen.swift */; };
 		109886CE05E936A84D4100AB /* TrainerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1233BB1E11F06F4A51D91E93 /* TrainerModel.swift */; };
 		13FF75CEBA80F6EB26454C50 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AFF586628D0BA39D64CD0734 /* Assets.xcassets */; };
@@ -17,8 +18,10 @@
 		93A878056223E87FA3262C94 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 26B259173D076280B5A6CF1D /* PrivacyInfo.xcprivacy */; };
 		A5831A4675BEFB2CE3E7FBCA /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDF51BE6657ED13A8D3DF81 /* SettingsScreen.swift */; };
 		ABDF581491E9C116484A6A2B /* LondonTrainerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 618970C4833B7A92355DB149 /* LondonTrainerApp.swift */; };
+		BE3DFB003FC3A05C3BE849A8 /* GameCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC753E5E674FCDE01C57B22 /* GameCenter.swift */; };
 		CBAF5591A0D27DDEA6D23E00 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9CDE80B86B325ADF110681C /* BoardView.swift */; };
 		CFA7016123994E4662B8CF80 /* ReviewReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BAD623E60EC31CD285366B9 /* ReviewReminders.swift */; };
+		D5E881EB96D7B0D3B4D44FCC /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD9E790DBC1213A7FA336B1B /* CloudSync.swift */; };
 		F688B739E1AABA1803967E7A /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADADCE67A19451A15551B8C4 /* Analytics.swift */; };
 /* End PBXBuildFile section */
 
@@ -34,8 +37,11 @@
 		ACDF51BE6657ED13A8D3DF81 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
 		ADADCE67A19451A15551B8C4 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		AFF586628D0BA39D64CD0734 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B50B11A810BB8D90BFDED1FD /* QuestScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestScreens.swift; sourceTree = "<group>"; };
 		C9CDE80B86B325ADF110681C /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		DD9E790DBC1213A7FA336B1B /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		EB6A5B9FF764C7D3A9DA544E /* ProgressScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressScreen.swift; sourceTree = "<group>"; };
+		EEC753E5E674FCDE01C57B22 /* GameCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,12 +62,15 @@
 				ADADCE67A19451A15551B8C4 /* Analytics.swift */,
 				AFF586628D0BA39D64CD0734 /* Assets.xcassets */,
 				C9CDE80B86B325ADF110681C /* BoardView.swift */,
+				DD9E790DBC1213A7FA336B1B /* CloudSync.swift */,
 				3201F5FD37B4041F02E4B590 /* DrillScreen.swift */,
+				EEC753E5E674FCDE01C57B22 /* GameCenter.swift */,
 				A16BA44D409032A3FB89EF0A /* GoogleService-Info.plist */,
 				854A18BE91C093E6E9299BD9 /* LearningScreens.swift */,
 				618970C4833B7A92355DB149 /* LondonTrainerApp.swift */,
 				26B259173D076280B5A6CF1D /* PrivacyInfo.xcprivacy */,
 				EB6A5B9FF764C7D3A9DA544E /* ProgressScreen.swift */,
+				B50B11A810BB8D90BFDED1FD /* QuestScreens.swift */,
 				7BAD623E60EC31CD285366B9 /* ReviewReminders.swift */,
 				ACDF51BE6657ED13A8D3DF81 /* SettingsScreen.swift */,
 				1233BB1E11F06F4A51D91E93 /* TrainerModel.swift */,
@@ -208,10 +217,13 @@
 			files = (
 				F688B739E1AABA1803967E7A /* Analytics.swift in Sources */,
 				CBAF5591A0D27DDEA6D23E00 /* BoardView.swift in Sources */,
+				D5E881EB96D7B0D3B4D44FCC /* CloudSync.swift in Sources */,
 				0F4D8AC09280BC456BECF61C /* DrillScreen.swift in Sources */,
+				BE3DFB003FC3A05C3BE849A8 /* GameCenter.swift in Sources */,
 				52CB036744161290EFE18FB1 /* LearningScreens.swift in Sources */,
 				ABDF581491E9C116484A6A2B /* LondonTrainerApp.swift in Sources */,
 				4F8AE3B79F4D5A8AABC22453 /* ProgressScreen.swift in Sources */,
+				0F27D329B39980B3D7DF37F7 /* QuestScreens.swift in Sources */,
 				CFA7016123994E4662B8CF80 /* ReviewReminders.swift in Sources */,
 				A5831A4675BEFB2CE3E7FBCA /* SettingsScreen.swift in Sources */,
 				109886CE05E936A84D4100AB /* TrainerModel.swift in Sources */,
@@ -344,9 +356,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = LondonTrainer/LondonTrainer.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = CTKW36F3GP;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -358,7 +371,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -376,9 +389,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = LondonTrainer/LondonTrainer.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = CTKW36F3GP;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -390,7 +404,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
