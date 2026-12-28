@@ -17,8 +17,11 @@ A wrong move isn't played. If you played a plan move at the wrong moment, you're
 HINTS WHEN YOU'RE STUCK
 The first hint highlights the piece to move, and the second highlights where it goes. Using a hint brings that position back later too.
 
+TEST YOURSELF
+Blitz Survival gives you 7 seconds a move until your first slip. Branch Drill jumps to the replies that change your plan. Hard mode takes away the arrows, hints and checklist. Daily quests, milestones and achievements earn XP as you go.
+
 MOVE PIECES YOUR WAY
 Pick a piece up and drop it on its square, or tap the piece and then the square.
 
-NO ACCOUNT, NO ADS, NO INTERNET NEEDED
-London Trainer works offline and needs no account. It sends only anonymous usage statistics, such as which screens you open and how lessons go, to help improve the app. No ads, no personal details.
+NO ACCOUNT NEEDED, NO ADS, WORKS OFFLINE
+Every lesson works offline and without an account. Google Play Games sign-in and cloud sync are optional. Your progress is kept on your phone, and leaves it only through your phone's own backup or your Play Games profile, if you use one. The app sends anonymous usage statistics, such as which screens you open and how lessons go, to help improve it. No ads.

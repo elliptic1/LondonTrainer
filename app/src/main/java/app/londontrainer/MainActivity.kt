@@ -2,6 +2,7 @@ package app.londontrainer
 
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -30,13 +31,15 @@ private sealed interface Screen {
     data object Settings : Screen
     data object Progress : Screen
     data object Explore : Screen
+    data object Quests : Screen
     class Drilling(val drill: Drill) : Screen
+    class Blitzing(val blitz: Blitz) : Screen
 }
 
-/** Guide and Settings survive process death; a drill in progress returns home (its answers are already saved). */
+/** Plain pages survive process death; a drill or Blitz run in progress returns home (its answers are already saved). */
 private val ScreenSaver = Saver<Screen, String>(
-    save = { when (it) { Screen.Guide -> "guide"; Screen.Settings -> "settings"; Screen.Progress -> "progress"; Screen.Explore -> "explore"; else -> "home" } },
-    restore = { when (it) { "guide" -> Screen.Guide; "settings" -> Screen.Settings; "progress" -> Screen.Progress; "explore" -> Screen.Explore; else -> Screen.Home } },
+    save = { when (it) { Screen.Guide -> "guide"; Screen.Settings -> "settings"; Screen.Progress -> "progress"; Screen.Explore -> "explore"; Screen.Quests -> "quests"; else -> "home" } },
+    restore = { when (it) { "guide" -> Screen.Guide; "settings" -> Screen.Settings; "progress" -> Screen.Progress; "explore" -> Screen.Explore; "quests" -> Screen.Quests; else -> Screen.Home } },
 )
 
 /** Intent extra naming the opening a review reminder belongs to. */
@@ -71,6 +74,7 @@ class MainActivity : ComponentActivity() {
                             val context = ctx.applicationContext
                             app.openings.all.forEach { Reminders(context, it.id).reschedule(it in app.offered) }
                             requested?.let(app.openings::byId)?.let(app::select)
+                            app.games?.resume(this@MainActivity) // onResume was too early for this
                         }
                     }
                     val loaded = app
@@ -83,6 +87,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         today.longValue = epochDay() // the app can sit open past midnight
+        App.loaded?.games?.resume(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        App.loaded?.games?.stop()
     }
 }
 
@@ -106,16 +116,20 @@ private fun Root(app: App, today: Long) {
     val picker = @Composable { OpeningPicker(course.opening, app.offered, app::select) }
 
     fun start(session: Session) {
-        app.analytics.lessonStart(session)
+        app.rewards.begin()
+        app.analytics.lessonStart(session.title, session.mode, app.settings.hard)
         var taught = 0
         lateinit var drill: Drill
         // The drill's sound cues double as its analytics hooks; a move copied from a teaching arrow isn't an answer.
-        drill = Drill(course, session, app.settings.teach, today, fx = { fx ->
+        drill = Drill(course, session, app.settings.teach, today, hard = app.settings.hard, fx = { fx ->
             app.play(fx)
             when (fx) {
                 Fx.Right -> if (drill.learned == taught) app.analytics.quizAnswer(true, hinted = drill.hints > 0) else taught = drill.learned
                 Fx.Wrong -> app.analytics.quizAnswer(false)
-                Fx.Done -> app.analytics.finished(drill)
+                Fx.Done -> {
+                    app.analytics.finished(drill)
+                    app.finished()
+                }
                 else -> {}
             }
         })
@@ -123,9 +137,31 @@ private fun Root(app: App, today: Long) {
     }
     fun review() = start(Session.Review(due.take(ReviewSize)))
 
-    BackHandler(screen != Screen.Home) { screen = Screen.Home }
+    fun branches() = start(Session.Branch(branchQueue(course.rep, course.memory.cards, today)))
+    fun blitz() {
+        lateinit var blitz: Blitz
+        blitz = Blitz(course, SystemClock::elapsedRealtime, ::epochDay, fx = { fx ->
+            app.play(fx)
+            // The one wrong move or timeout is the end of the run.
+            if (fx == Fx.Wrong) {
+                blitz.end?.let { app.analytics.blitzFinished(it, app.settings.hard) }
+                if (app.finished()) app.play(Fx.Done)
+            }
+        })
+        screen = Screen.Blitzing(blitz)
+    }
+
+    fun home() {
+        (screen as? Screen.Blitzing)?.blitz?.leave() // before the home screen shows its news
+        screen = Screen.Home
+    }
+
+    LaunchedEffect(course) { app.rewards.catchUp() }
+    BackHandler(screen != Screen.Home) { home() }
     LaunchedEffect(screen) {
-        app.analytics.screen(when (screen) { Screen.Home -> "Home"; Screen.Guide -> "Guide"; Screen.Settings -> "Settings"; Screen.Progress -> "Progress"; Screen.Explore -> "Explore"; is Screen.Drilling -> "Drill" })
+        // Leaving a session early: whatever it earned is news now.
+        if (screen !is Screen.Drilling && screen !is Screen.Blitzing && app.rewards.finish(opening.id)) app.play(Fx.Done)
+        app.analytics.screen(when (screen) { Screen.Home -> "Home"; Screen.Guide -> "Guide"; Screen.Settings -> "Settings"; Screen.Progress -> "Progress"; Screen.Explore -> "Explore"; Screen.Quests -> "Quests"; is Screen.Drilling -> "Drill"; is Screen.Blitzing -> "Blitz" })
     }
 
     Crossfade(screen, animationSpec = tween(140), label = "screen") { shown ->
@@ -138,23 +174,43 @@ private fun Root(app: App, today: Long) {
                 onSettings = { screen = Screen.Settings },
                 onProgress = { screen = Screen.Progress },
                 onExplore = { screen = Screen.Explore },
+                xp = app.rewards.xp,
+                onQuests = { screen = Screen.Quests },
+                hard = app.settings.hard,
+                onHard = app::setHard,
+                onBlitz = ::blitz,
+                onBranches = ::branches,
             )
+            Screen.Quests -> QuestsScreen(course, app.rewards.xp, today, picker) { screen = Screen.Home }
             Screen.Progress -> ProgressScreen(course, today, picker, onDrill = { start(Session.Review(it, "Weak spots")) }) { screen = Screen.Home }
             Screen.Explore -> ExplorerScreen(
                 course, today, BoardThemes[app.settings.board], picker,
                 onPractice = { start(Session.Line(practiceTitle(course.rep, it), it)) },
             ) { screen = Screen.Home }
             Screen.Guide -> GuideScreen(course, BoardThemes[app.settings.board]) { screen = Screen.Home }
-            Screen.Settings -> SettingsScreen(app.settings, course) { screen = Screen.Home }
+            Screen.Settings -> SettingsScreen(app.settings, course, app.games, app::setHard, app.analytics::playGamesSignIn) { screen = Screen.Home }
             is Screen.Drilling -> DrillScreen(
                 shown.drill,
                 BoardThemes[app.settings.board],
                 due.size,
+                xp = { app.rewards.gained },
                 onBack = { screen = Screen.Home },
                 onRestart = { start(shown.drill.session) },
                 onReview = ::review,
-                onNextLine = { start(shown.drill.session) },
+                onNext = { if (shown.drill.session is Session.Branch) branches() else start(shown.drill.session) },
+            )
+            is Screen.Blitzing -> BlitzScreen(
+                shown.blitz,
+                BoardThemes[app.settings.board],
+                xp = { app.rewards.gained },
+                onStart = {
+                    app.rewards.begin()
+                    app.analytics.lessonStart("Blitz Survival", BlitzMode, app.settings.hard)
+                    shown.blitz.start()
+                },
+                onBack = ::home,
             )
         }
     }
+    app.rewards.banner?.let { RewardBanner(it, app.rewards::dismiss) }
 }

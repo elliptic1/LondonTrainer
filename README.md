@@ -13,6 +13,8 @@ You don't play a whole game. You play the opening against the moves real players
 - **Get a nudge, not the answer.** The first hint tells you what Black is threatening and which piece to move. The second shows the square.
 - **Walk back through a finished line.** Step through it move by move, with the reason for each one.
 - **Practice by opening.** Struggling with the King's Indian or the Dutch? Go straight there. Each opening shows how much of it you've learned.
+- **Raise the stakes.** Blitz Survival gives you 7 seconds a move until your first slip, Branch Drill goes straight to the replies that change your plan, and Hard mode takes away the arrows, hints and checklist.
+- **Keep going.** Daily quests, milestones and achievements earn XP and levels. See [what's new in 2.3](docs/FEATURES_2.3.md).
 - **Read the guide.** The eight setup moves, Black's usual tests and your answers, and what to do once you've castled.
 
 ## What you're trained against
@@ -25,7 +27,7 @@ Your readiness score answers one question: what is your chance of knowing every 
 
 ## Good to know
 
-Works offline, with no account. Your progress is saved on your phone. The app sends anonymous usage statistics (which screens you open and how lessons go) to Google Analytics for Firebase so we can improve it. It never sends your name, contacts or other personal details, and it shows no ads. The app works in portrait and landscape, on phones, tablets and foldables, and supports TalkBack. Sound, teaching arrows and board colors can all be changed in Settings.
+Works offline, with no account needed. Your progress is saved on your phone. Google Play Games sign-in, cloud sync, achievements and leaderboards are optional, and switched off until their Play Console setup is done; see [the Play Games notes](docs/PLAY_GAMES.md). The app sends anonymous usage statistics (which screens you open and how lessons go) to Google Analytics for Firebase so we can improve it. It never sends your name, contacts or other personal details, and it shows no ads. The app works in portrait and landscape, on phones, tablets and foldables, and supports TalkBack. Sound, teaching arrows and board colors can all be changed in Settings.
 
 ## Piece art and sound
 

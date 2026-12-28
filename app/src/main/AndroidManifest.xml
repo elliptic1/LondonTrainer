@@ -8,6 +8,7 @@
     <!-- Only asked for when the player turns on the daily review reminder. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
+        android:name=".TrainerApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -18,6 +19,14 @@
         <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
         <!-- One activity hosts every screen, so screens are reported by hand (Analytics.screen). -->
         <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
+        <!-- Play Games is optional and off until its ids are filled in, so TrainerApplication starts it, not the library. -->
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/game_services_project_id" />
+        <!-- Never interrupt with "create a profile": that waits for the button in Settings. -->
+        <meta-data android:name="com.google.android.gms.games.SUPPRESS_GAME_PROFILE_CREATION" android:value="true" />
+        <provider
+            android:name="com.google.android.gms.games.provider.PlayGamesInitProvider"
+            android:authorities="${applicationId}.playgamesinitprovider"
+            tools:node="remove" />
         <!-- Compose redraws for all of these, so a rotation or fold doesn't throw away a line in progress. -->
         <activity
             android:name=".MainActivity"

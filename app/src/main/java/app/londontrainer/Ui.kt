@@ -134,9 +134,9 @@ fun SecondaryButton(label: String, modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-fun ThinBar(share: Float, modifier: Modifier = Modifier) {
+fun ThinBar(share: Float, modifier: Modifier = Modifier, color: Color = Palette.Green) {
     Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Raised)) {
-        Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(Palette.Green))
+        Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(color))
     }
 }
 

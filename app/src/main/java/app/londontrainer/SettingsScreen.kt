@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun SettingsScreen(settings: Settings, course: Course, onBack: () -> Unit) {
+fun SettingsScreen(settings: Settings, course: Course, games: Games?, onHard: (Boolean) -> Unit, onSignIn: (Boolean) -> Unit, onBack: () -> Unit) {
     val name = course.opening.short
     val links = LocalUriHandler.current
     var confirming by remember { mutableStateOf(false) }
@@ -35,7 +35,8 @@ fun SettingsScreen(settings: Settings, course: Course, onBack: () -> Unit) {
         ScreenHeader("Settings", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             SectionTitle("TRAINING")
-            Toggle("Teach new positions", "Show the move with an arrow the first time you meet a position.", settings.teach) { settings.update(teach = it) }
+            Toggle("Teach new positions", if (settings.hard) "Off while Hard mode is on." else "Show the move with an arrow the first time you meet a position.", settings.teach) { settings.update(teach = it) }
+            HardToggle(settings.hard, onHard)
             SectionTitle("${name.uppercase()} REMINDER")
             ReminderSettings(course.opening)
             SectionTitle("SOUND")
@@ -60,6 +61,10 @@ fun SettingsScreen(settings: Settings, course: Course, onBack: () -> Unit) {
                     }
                 }
             }
+            if (games != null) {
+                SectionTitle("PLAY GAMES")
+                PlayGamesSettings(games, onSignIn)
+            }
             SectionTitle("PROGRESS")
             Text(
                 "Reset $name progress",
@@ -71,7 +76,7 @@ fun SettingsScreen(settings: Settings, course: Course, onBack: () -> Unit) {
             )
             SectionTitle("ABOUT")
             Text(
-                "Training uses curated lines, club-game data from the Lichess open database, and Stockfish analysis. Works offline, with no account or ads. Anonymous usage statistics, such as the opening you study and how lessons go, are sent to Google Analytics for Firebase to help improve the app. Chess pieces and sounds are original to London Trainer.",
+                "Training uses curated lines, club-game data from the Lichess open database, and Stockfish analysis. Works offline, with no ads and no account needed. Google Play Games sign-in and cloud sync are optional${if (games == null) ", and they're off in this version" else ""}. Anonymous usage statistics, such as the opening you study and how lessons go, are sent to Google Analytics for Firebase to help improve the app. Chess pieces and sounds are original to London Trainer.",
                 color = Palette.Muted,
                 fontSize = 14.sp,
                 lineHeight = 19.sp,
@@ -91,14 +96,21 @@ fun SettingsScreen(settings: Settings, course: Course, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Reset your $name progress?") },
-            text = { Text("This clears every $name position you've learned, along with its streak and stats. Other openings keep their progress. It can't be undone.") },
+            text = {
+                val cloud = if (games?.sync?.linked == true) " It also clears $name from your Play Games save, and so from your other phones." else ""
+                Text("This clears every $name position you've learned, along with its streak, stats, XP, quests, achievements and Blitz best.$cloud Other openings keep their progress. It can't be undone.")
+            },
             confirmButton = {
-                TextButton(onClick = { course.memory.reset(); confirming = false }) { Text("Reset", color = Palette.Bad) }
+                TextButton(onClick = { course.memory.reset(); games?.sync?.request(); confirming = false }) { Text("Reset", color = Palette.Bad) }
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
         )
     }
 }
+
+/** Also on the home screen. */
+@Composable
+fun HardToggle(on: Boolean, set: (Boolean) -> Unit) = Toggle("Hard mode", "No arrows, hints or setup checklist. Lines, reviews and drills all come from memory.", on, set)
 
 @Composable
 fun Toggle(title: String, detail: String, on: Boolean, set: (Boolean) -> Unit) {
