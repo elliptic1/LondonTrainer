@@ -48,11 +48,11 @@ On phones with separate histories, those old totals merge to the larger, not the
 
 Menu names come from Google's documentation ([setup](https://developer.android.com/games/pgs/console/setup), [features](https://developer.android.com/games/pgs/console/enable-features), [publishing](https://developer.android.com/games/pgs/console/publish)) as of December 2026. They may differ from what the console shows.
 
-1. **Create the project.** Play Console → London Trainer → **Grow users → Play Games Services → Setup and management → Configuration**. Choose **Yes, my game already uses Google APIs**, pick the Cloud project `tbse-play-apps`, and press **Use**. If the Play Games Services menu is missing, check that the app is set up as a game in its store settings.
-2. **Enable the API.** In Google Cloud, with `tbse-play-apps` selected, enable **Google Play Game Services** (`games.googleapis.com`):
+1. **Create the project.** Play Console → London Trainer → **Grow users → Play Games Services → Setup and management → Configuration**. Choose **Yes, my game already uses Google APIs**, pick the Cloud project `london-trainer-games` (project number 264199299810), and press **Use**. If the Play Games Services menu is missing, check that the app is set up as a game in its store settings.
+2. **Enable the API.** In Google Cloud, with `london-trainer-games` selected, enable **Google Play Game Services** (`games.googleapis.com`):
 
    ```sh
-   gcloud services enable --project tbse-play-apps games.googleapis.com
+   gcloud services enable --project london-trainer-games games.googleapis.com
    ```
 
 3. **Configure the OAuth consent screen** for the same project. The scopes must include `games` and `games_lite`; neither needs verification. `drive.appdata` is not needed. Make it available to everyone (publish it), or add each tester.
