@@ -10,11 +10,20 @@ import kotlin.random.Random
 sealed interface Session {
     val title: String
 
+    /** The positions to jump between; empty when the session plays whole lines. */
+    val queue: List<Int> get() = emptyList()
+
     /** A whole line from the first move. `prefix` fixes Black's first moves to stay in one opening. */
     class Line(override val title: String = "Play a line", val prefix: List<String> = emptyList()) : Session
 
     /** Straight to the positions that are due. */
-    class Review(val queue: List<Int>, override val title: String = "Review") : Session
+    class Review(override val queue: List<Int>, override val title: String = "Review") : Session
+
+    /** Straight to positions where Black forces a change from the standard plan. */
+    class Branch(override val queue: List<Int>, override val title: String = "Branch Drill") : Session
+
+    /** Moves against the clock until the first mistake. Never touches the review schedule: haste isn't forgetting. */
+    class Blitz(override val title: String = "Blitz Survival") : Session
 }
 
 enum class Phase { Yours, Black, Punish, Answered, Done }
@@ -43,6 +52,14 @@ class Step(val position: Position, val ply: Ply)
 private const val ThinkMs = 450L
 private const val PunishMs = 1700L
 
+/** How long each Blitz Survival move may take. */
+const val BlitzSeconds = 7
+
+/** Hard mode has no hints, so after this many wrong tries the coach plays the move and explains it. */
+const val HardTries = 3
+
+enum class BlitzEnd { WrongMove, Timeout }
+
 class Drill(
     private val course: Course,
     val session: Session,
@@ -50,6 +67,9 @@ class Drill(
     private val today: Long,
     private val fx: (Fx) -> Unit = {},
     private val rng: Random = Random,
+    /** Hard mode: no teaching arrows, hints or explanations before a move is played. */
+    val hard: Boolean = false,
+    private val player: Player? = null,
 ) {
     private val rep = course.rep
     private val memory = course.memory
@@ -100,7 +120,28 @@ class Drill(
     private var slip = Grade.Clean
     private var entering: Reply? = null
     private var punishing: Triple<String, Position, String?>? = null
-    private val queue = ArrayDeque((session as? Session.Review)?.queue.orEmpty())
+    private val blitz = session is Session.Blitz
+    private val carded = session is Session.Review || session is Session.Branch
+    private val queue = ArrayDeque(session.queue)
+    private val visited = HashSet<Int>() // Blitz: positions already played this run
+    private var tries = 0
+
+    /** Moves survived in Blitz Survival. */
+    var score by mutableIntStateOf(0)
+        private set
+    var blitzEnd by mutableStateOf<BlitzEnd?>(null)
+        private set
+
+    /** The best Blitz run before this one. */
+    val previousBest = player?.state?.blitz ?: 0
+
+    /** The clock runs from the player's second move, so a run starts when they're ready. */
+    val timed get() = blitz && phase == Phase.Yours && score > 0
+
+    /** XP from this session so far. */
+    var earned by mutableIntStateOf(0)
+        private set
+
     private val retried = HashSet<Int>()
     private val answered = HashSet<Int>()
     private val cards = queue.size
@@ -123,10 +164,11 @@ class Drill(
 
     init {
         when {
-            session is Session.Review -> nextCard()
+            carded -> nextCard()
             playsWhite -> enter(0)
             else -> phase = Phase.Black // the opponent opens
         }
+        if (blitz) feedback = Feedback("Play the ${opening.short} moves you know. One mistake ends the run, and so does taking longer than $BlitzSeconds seconds. The clock starts after your first move.", Tone.Info, "Blitz Survival")
     }
 
     private val key get() = rep.keys[nodeId]
@@ -135,8 +177,9 @@ class Drill(
         nodeId = id
         hints = 0
         slip = Grade.Clean
+        tries = 0
         mark = null
-        teaching = teach && session is Session.Line && memory.cards[rep.keys[id]] == null
+        teaching = teach && !hard && (session is Session.Line || session is Session.Branch) && memory.cards[rep.keys[id]] == null
         arrows = if (teaching) listOf(arrow(rep.nodes[id].uci, Tone.Teach)) else emptyList()
         if (teaching) feedback = Feedback("${rep.nodes[id].san}. ${rep.nodes[id].why}", Tone.Teach)
     }
@@ -160,6 +203,10 @@ class Drill(
     fun tryMove(uci: String): Boolean {
         if (phase != Phase.Yours) return false
         val to = Position.sq(uci, 2)
+        if (blitz) {
+            if (uci == node.uci) correct() else endBlitz(BlitzEnd.WrongMove, Mark(to, Tone.Bad))
+            return uci == node.uci
+        }
         if (teaching && uci != node.uci) {
             mark = Mark(to, Tone.Warn) // the arrow and its explanation are still up: no need to replace them
             return false
@@ -175,7 +222,13 @@ class Drill(
                     slip = Grade.Hard
                     memory.grade(key, Grade.Hard, today)
                 }
-                feedback = Feedback(result.text, Tone.Warn)
+                if (hard && ++tries >= HardTries) {
+                    miss()
+                    reveal()
+                    return false
+                }
+                // The usual text names the right move.
+                feedback = Feedback(if (hard) "A sound idea, but not the move here. Look again." else result.text, Tone.Warn)
                 mark = Mark(to, Tone.Warn)
                 fx(Fx.Wrong)
                 false
@@ -183,6 +236,11 @@ class Drill(
             is Attempt.Wrong -> {
                 mistakes++
                 miss()
+                if (hard && ++tries >= HardTries) {
+                    fx(Fx.Wrong)
+                    reveal()
+                    return false
+                }
                 hints = maxOf(hints, 1)
                 feedback = Feedback(result.text, Tone.Bad)
                 mark = Mark(to, Tone.Bad)
@@ -200,8 +258,12 @@ class Drill(
     }
 
     private fun correct() {
-        val here = node
+        val recalled = !teaching && slip == Grade.Clean
         when {
+            blitz -> {
+                score++
+                visited += nodeId
+            }
             teaching -> {
                 memory.teach(key, today)
                 learned++
@@ -209,29 +271,63 @@ class Drill(
             slip == Grade.Clean -> memory.grade(key, Grade.Clean, today)
             slip == Grade.Hard -> memory.grade(key, Grade.Hard, today)
         }
+        if (!blitz) player?.let { earned += it.moved(recalled, adjustment = node.tag != "plan", today = today) }
+        val tone = if (node.tag == "plan") Tone.Good else Tone.Adjust
+        advance(Feedback("${node.san}: ${node.why}", tone), Mark(Position.sq(node.uci, 2), tone), again = slip == Grade.Missed || teaching)
+    }
+
+    /** Hard mode, out of tries: the coach plays the move, then says why. */
+    private fun reveal() = advance(Feedback("${node.san}: ${node.why}", Tone.Warn, "The move was ${node.san}"), Mark(Position.sq(node.uci, 2), Tone.Good), again = true, sound = null)
+
+    /** Plays the right move and goes on. `again` brings a card back once more this session. */
+    private fun advance(says: Feedback, badge: Mark, again: Boolean, sound: Fx? = Fx.Right) {
+        val here = node
         move(Ply(here.uci, here.san, here.why))
-        val tone = if (here.tag == "plan") Tone.Good else Tone.Adjust
-        feedback = Feedback("${here.san}: ${here.why}", tone)
-        mark = Mark(Position.sq(here.uci, 2), tone)
+        feedback = says
+        mark = badge
         arrows = emptyList()
         teaching = false
-        fx(Fx.Right)
-        if (session is Session.Review) {
+        sound?.let(fx)
+        if (carded) {
             answered.add(nodeId)
             cleared = answered.size
-            if (slip == Grade.Missed && retried.add(nodeId)) queue.addLast(nodeId)
+            if (again && retried.add(nodeId)) queue.addLast(nodeId)
             phase = Phase.Answered
-        } else if (here.replies.isEmpty()) {
+        } else if (here.replies.isEmpty() && !blitz) {
             finish()
         } else {
             phase = Phase.Black
         }
     }
 
+    /** The clock ran out. */
+    fun timeout() {
+        if (timed) endBlitz(BlitzEnd.Timeout, null)
+    }
+
+    private fun endBlitz(why: BlitzEnd, badge: Mark?) {
+        blitzEnd = why
+        mistakes = 1
+        mark = badge
+        arrows = listOf(arrow(node.uci, Tone.Teach))
+        feedback = Feedback("The move was ${node.san}. ${node.why}", Tone.Bad, if (why == BlitzEnd.Timeout) "Out of time" else "Wrong move")
+        fx(Fx.Wrong)
+        finish()
+    }
+
     private fun finish() {
         phase = Phase.Done
         cursor = steps.size
-        if (session is Session.Line) memory.lineDone(mistakes == 0 && learned == 0 && !assisted)
+        val clean = mistakes == 0 && learned == 0 && !assisted
+        if (session is Session.Line) memory.lineDone(clean)
+        player?.let {
+            earned += when (session) {
+                is Session.Line -> it.lineDone(clean, hard, fullSetup = opening.plan.all { m -> m.uci in played || longCastle(m) in played }, today = today)
+                is Session.Blitz -> it.blitzDone(score, today)
+                else -> it.cardsDone(cleared, clean, branch = session is Session.Branch, today = today)
+            }
+            earned += it.check(facts(rep, memory, today), today)
+        }
         fx(Fx.Done)
     }
 
@@ -243,6 +339,18 @@ class Drill(
 
     fun blackMoves() {
         if (phase != Phase.Black) return
+        if (blitz && nodeId != Repertoire.Before && node.replies.isEmpty()) {
+            // The end of a line isn't the end of the run: set the board up again.
+            position = Position.start()
+            last = null
+            steps = emptyList()
+            nodeId = rep.start
+            if (playsWhite) {
+                enter(0)
+                phase = Phase.Yours
+                return
+            }
+        }
         val reply = entering ?: chooseBlack()
         entering = null
         move(Ply(reply.uci, reply.san, null))
@@ -253,6 +361,7 @@ class Drill(
     private fun chooseBlack(): Reply {
         val forced = (session as? Session.Line)?.prefix?.getOrNull(steps.size / 2)
         val options = rep.repliesAt(nodeId)
+        if (blitz) return blitzReply(options)
         return options.firstOrNull { it.uci == forced } ?: chooseReply(
             rep.nodes,
             options,
@@ -260,6 +369,13 @@ class Drill(
             new = { id -> rep.keys[id] !in memory.cards },
             rng,
         )
+    }
+
+    /** As often as real players choose it, but leaning to positions that are known and that this run hasn't had yet. */
+    private fun blitzReply(options: List<Reply>): Reply {
+        fun weight(r: Reply) = r.weight * (if ((memory.cards[rep.keys[r.next]]?.box ?: 0) > 0) 3 else 1) * (if (r.next in visited) 1 else 4)
+        var roll = rng.nextInt(options.sumOf { weight(it) })
+        return options.first { r -> (roll - weight(r)).also { roll = it } < 0 }
     }
 
     /** Plays out what Black would do to the wrong move, then takes it all back. */
@@ -281,7 +397,7 @@ class Drill(
 
     /** First hint names Black's idea and the piece to move; the second gives the square. */
     fun hint() {
-        if (phase != Phase.Yours || hints >= 2 || teaching) return
+        if (phase != Phase.Yours || hints >= 2 || teaching || hard || blitz) return
         hints++
         assisted = true
         miss()
@@ -321,12 +437,13 @@ class Drill(
         arrows = emptyList()
         hints = 0
         slip = Grade.Clean
+        tries = 0
         nodeId = id
         teaching = false
         feedback = Feedback(
             path.lastOrNull()?.let { "${opening.opponent.label} played ${opening.opponentMove(it.san)}. What's your move?" } ?: "How does the ${opening.short} start?",
             Tone.Info,
-            "Review",
+            if (session is Session.Branch) session.title else "Review",
         )
         val into = path.lastOrNull()
         entering = into?.let { Reply(it.uci, it.san, 0, id) }

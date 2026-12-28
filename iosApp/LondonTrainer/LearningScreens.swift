@@ -99,7 +99,7 @@ struct HomeScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(opening.short_) readiness").font(.headline)
                     Text(opening.summary).font(.subheadline).foregroundStyle(.secondary)
-                    Text("\(memory.movesKnownFromStart(rep: rep).formatted(.number.precision(.fractionLength(1)))) moves from memory · \(memory.streakOn(today: model.today)) day streak")
+                    Text("\(memory.movesKnownFromStart(rep: rep).formatted(.number.precision(.fractionLength(1)))) moves from memory · \(model.player.state.streakOn(today: model.today)) day streak")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -115,6 +115,34 @@ struct HomeScreen: View {
             }
             .buttonStyle(StudyButtonStyle(primary: model.due.isEmpty))
 
+            if !model.player.news.isEmpty {
+                RewardsCard(news: model.player.news, state: model.player.state)
+                Button("Nice", action: model.clearNews).buttonStyle(StudyButtonStyle(primary: false))
+            }
+            Button { model.page = .quests } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    LevelBar(state: model.player.state)
+                        .padding(12).background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
+                    DailyQuests(state: model.player.state, today: model.today)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens quests and achievements")
+
+            SectionHeading(title: "Challenges")
+            StudyRow(
+                title: "Blitz Survival", detail: "\(DrillKt.BlitzSeconds) seconds a move. One mistake ends the run.",
+                trailing: model.player.state.blitz > 0 ? "Best \(model.player.state.blitz)" : nil
+            ) { model.start(SessionBlitz(title: "Blitz Survival")) }
+            StudyRow(title: "Branch Drill", detail: "Straight to the moments when Black makes you change the plan", action: model.startBranchDrill)
+            Toggle(isOn: Binding(get: { model.hard }, set: { model.hard = $0 })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Hard mode").font(.headline)
+                    Text("No checklist, hints or teaching arrows").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .padding(12).background(Palette.panel, in: RoundedRectangle(cornerRadius: 10))
+
             if !rep.groups.isEmpty { SectionHeading(title: "Practice by variation") }
             ForEach(rep.groups, id: \.name) { group in
                 let known = memory.groupReadiness(rep: rep, prefix: group.prefix, ready: ready)
@@ -124,6 +152,7 @@ struct HomeScreen: View {
             }
             SectionHeading(title: "Learn")
             StudyRow(title: "Your progress", detail: "What’s sticking, what’s coming up, and your weak spots") { model.page = .progress }
+            StudyRow(title: "Quests and achievements", detail: "Your level, longer quests and Game Center") { model.page = .quests }
             StudyRow(title: "Explore lines", detail: "Browse every line with explanations, then practice one") { model.page = .explore }
             StudyRow(title: "How the \(opening.short_) works", detail: "The setup and \(opening.opponent.label)’s usual tests") { model.page = .guide }
         }

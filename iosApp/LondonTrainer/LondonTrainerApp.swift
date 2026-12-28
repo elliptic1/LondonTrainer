@@ -69,8 +69,10 @@ struct TrainerRoot: View {
             ReviewReminders.refresh()
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { model?.cloud.sync() }
             if phase == .active {
                 model?.today = TrainerModel.epochDay()
+                model?.cloud.sync()
                 ReviewReminders.refresh()
             }
         }
@@ -98,6 +100,7 @@ struct TrainerPages: View {
                         case .settings: SettingsScreen(model: model, course: course)
                         case .progress: ProgressScreen(model: model, course: course)
                         case .explore: ExplorerScreen(model: model, course: course).id(course.opening.id)
+                        case .quests: QuestsScreen(model: model, course: course)
                         case .drill:
                             if let session = model.drill {
                                 DrillScreen(model: model, session: session).id(ObjectIdentifier(session))
