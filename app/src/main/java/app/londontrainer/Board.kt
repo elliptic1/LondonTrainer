@@ -307,8 +307,7 @@ private fun SquaresForScreenReaders(
 
 private fun pieceName(c: Char) = if (c == '.') "empty" else {
     val side = if (c.isUpperCase()) "white" else "black"
-    val name = when (c.lowercaseChar()) { 'k' -> "king"; 'q' -> "queen"; 'r' -> "rook"; 'b' -> "bishop"; 'n' -> "knight"; else -> "pawn" }
-    "$side $name"
+    "$side ${pieceWord(c)}"
 }
 
 private fun DrawScope.drawArrow(a: Arrow, cell: Float, flipped: Boolean) {

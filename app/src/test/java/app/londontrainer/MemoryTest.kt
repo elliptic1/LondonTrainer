@@ -1,6 +1,7 @@
 package app.londontrainer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,6 +55,18 @@ class MemoryTest {
         val memory = Memory(mapOf("k" to Card(4, 130)))
         memory.teach("k", 100)
         assertEquals(4, memory.cards.getValue("k").box)
+    }
+
+    @Test fun anythingPlayedCountsAsTouchedUntilAReset() {
+        assertTrue(Memory().untouched)
+        val played = listOf<(Memory) -> Unit>({ it.teach("k", 100) }, { it.grade("k", Grade.Clean, 100) }, { it.lineDone(clean = false) }, { it.blitz(1) })
+        for (play in played) {
+            val memory = Memory()
+            play(memory)
+            assertFalse(memory.untouched)
+            memory.reset()
+            assertTrue(memory.untouched)
+        }
     }
 
     @Test fun streakCountsDaysAndBreaksOnASkippedDay() {

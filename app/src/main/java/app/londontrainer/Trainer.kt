@@ -59,6 +59,27 @@ class Repertoire(val nodes: List<Node>, val groups: List<Group>, val first: List
     /** Average moves of a line that exist from each node on: the most a player could know. */
     val fullDepth = movesKnown(nodes) { true }
 
+    /** How likely a line is to pass through each node, from how often the opponent picks each reply. */
+    val reach: DoubleArray by lazy {
+        val odds = DoubleArray(nodes.size)
+        fun spread(from: Double, replies: List<Reply>) {
+            val total = replies.sumOf { it.weight }
+            if (total > 0) for (r in replies) odds[r.next] += from * r.weight / total
+        }
+        if (playsWhite) odds[0] = 1.0 else spread(1.0, first)
+        for (i in nodes.indices) spread(odds[i], nodes[i].replies)
+        odds
+    }
+
+    /** What Branch Drill can ask: positions where the opponent's last move calls for more than the plan, each one once. */
+    val branches: List<Int> by lazy {
+        val seen = HashSet<String>()
+        nodes.indices.filter { isAdjustment(nodes[it]) && into(it) != null && seen.add(keys[it]) }
+    }
+
+    /** The opponent's move into `id`, or null where the player opens the game. */
+    fun into(id: Int): Reply? = repliesAt(parent[id]).firstOrNull { it.next == id }
+
     fun positionAt(id: Int) = if (id == Before) Position.start() else before[id]!!
 
     /** The opponent's choices after the player's move at `id`; at [Before], their first moves. */
@@ -174,8 +195,11 @@ fun movesKnown(nodes: List<Node>, known: (Int) -> Boolean): DoubleArray {
 sealed interface Attempt {
     data object Correct : Attempt
 
-    /** Not the move, but sound or the right idea: no punishment, just try again. */
-    data class Close(val text: String) : Attempt
+    /**
+     * Not the move, but sound or the right idea: no punishment, just try again.
+     * `early`: a setup move out of order, where the text can name the right move.
+     */
+    data class Close(val text: String, val early: Boolean = false) : Attempt
 
     /** `punish` is Black's answer, for showing on the board. */
     data class Wrong(val text: String, val punish: String? = null) : Attempt
@@ -203,6 +227,7 @@ fun judge(node: Node, move: String, piece: Char?, opening: Opening): Attempt {
                 node.tag == "plan" -> "${step.label} is part of the setup, but ${node.san} comes first here."
                 else -> "${step.label} is part of the setup, but something needs your attention first."
             },
+            early = true,
         )
     }
     if (move in node.alternatives) return Attempt.Close("Playable, but it's not the ${opening.short} move here. Stick to the recipe.")

@@ -38,8 +38,8 @@ android {
         applicationId = "com.tbse.london"
         minSdk = 31
         targetSdk = 36
-        versionCode = 8
-        versionName = "2.2"
+        versionCode = 9
+        versionName = "2.3"
     }
     buildFeatures { compose = true }
     signingConfigs {
@@ -82,6 +82,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.android.gms:play-services-games-v2:22.1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

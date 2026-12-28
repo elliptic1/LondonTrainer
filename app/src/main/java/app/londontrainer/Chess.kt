@@ -191,3 +191,15 @@ class Position(
         }
     }
 }
+
+fun pieceWord(piece: Char) = when (piece.lowercaseChar()) { 'k' -> "king"; 'q' -> "queen"; 'r' -> "rook"; 'b' -> "bishop"; 'n' -> "knight"; else -> "pawn" }
+
+/** A move in words, such as "queen to d3", on the board before it's played. */
+fun moveWords(position: Position, uci: String): String {
+    val piece = position.board[Position.sq(uci, 0)]
+    return when (if (piece.lowercaseChar() == 'k') Position.sq(uci, 2) - Position.sq(uci, 0) else 0) {
+        2 -> "kingside castling"
+        -2 -> "queenside castling"
+        else -> "${pieceWord(piece)} to ${uci.substring(2, 4)}"
+    }
+}

@@ -14,8 +14,16 @@ sealed interface Session {
     /** A whole line from the first move. `prefix` fixes Black's first moves to stay in one opening. */
     class Line(override val title: String = "Play a line", val prefix: List<String> = emptyList()) : Session
 
-    /** Straight to the positions that are due. */
-    class Review(val queue: List<Int>, override val title: String = "Review") : Session
+    /** Straight to single positions, one after another. */
+    sealed interface Cards : Session {
+        val queue: List<Int>
+    }
+
+    /** The positions that are due. */
+    class Review(override val queue: List<Int>, override val title: String = "Review") : Cards
+
+    /** Positions where Black's last move changes the plan, met before or not. */
+    class Branch(override val queue: List<Int>, override val title: String = "Branch Drill") : Cards
 }
 
 enum class Phase { Yours, Black, Punish, Answered, Done }
@@ -36,6 +44,9 @@ data class Feedback(val text: String, val tone: Tone, val title: String = tone.t
 class Step(val position: Position, val ply: Ply)
 
 private const val ThinkMs = 450L
+
+/** Hard mode clears the explanation when Black replies, so there has to be time to read it. */
+private const val HardThinkMs = 1600L
 private const val PunishMs = 1700L
 
 class Drill(
@@ -45,6 +56,8 @@ class Drill(
     private val today: Long,
     private val fx: (Fx) -> Unit = {},
     private val rng: Random = Random,
+    /** No arrows, hints or checklist, and nothing that gives the move away before it's played. */
+    val hard: Boolean = false,
 ) {
     private val rep = course.rep
     private val memory = course.memory
@@ -76,6 +89,9 @@ class Drill(
         private set
     var hints by mutableIntStateOf(0)
         private set
+
+    /** Attempts refused at this position. */
+    private var tries by mutableIntStateOf(0)
     var arrows by mutableStateOf(emptyList<Arrow>())
         private set
     var mistakes by mutableIntStateOf(0)
@@ -95,7 +111,7 @@ class Drill(
     private var slip = Grade.Clean
     private var entering: Reply? = null
     private var punishing: Triple<String, Position, String?>? = null
-    private val queue = ArrayDeque((session as? Session.Review)?.queue.orEmpty())
+    private val queue = ArrayDeque((session as? Session.Cards)?.queue.orEmpty())
     private val retried = HashSet<Int>()
     private val answered = HashSet<Int>()
     private val cards = queue.size
@@ -113,12 +129,18 @@ class Drill(
     val played get() = steps.filterIndexed { i, s -> i % 2 == mine && opening.planPiece[s.ply.uci] == s.position.board[Position.sq(s.ply.uci, 2)] }.map { it.ply.uci }.toSet()
     val moving get() = phase == Phase.Yours
 
+    /** The setup checklist would give the next move away. */
+    val showsPlan get() = !hard
+
+    /** Hard mode has no hints, so once a try has failed the move can be shown instead of leaving the player stuck. */
+    val canReveal get() = hard && phase == Phase.Yours && tries > 0
+
     /** The right moves for every position missed this session, with why: shown once it's over. */
     val recap get() = recap(rep, missedAt.map { it.value to it.key })
 
     init {
         when {
-            session is Session.Review -> nextCard()
+            session is Session.Cards -> nextCard()
             playsWhite -> enter(0)
             else -> phase = Phase.Black // the opponent opens
         }
@@ -129,9 +151,10 @@ class Drill(
     private fun enter(id: Int) {
         nodeId = id
         hints = 0
+        tries = 0
         slip = Grade.Clean
         mark = null
-        teaching = teach && session is Session.Line && memory.cards[rep.keys[id]] == null
+        teaching = teach && !hard && session is Session.Line && memory.cards[rep.keys[id]] == null
         arrows = if (teaching) listOf(arrow(rep.nodes[id].uci, Tone.Teach)) else emptyList()
         if (teaching) feedback = Feedback("${rep.nodes[id].san}. ${rep.nodes[id].why}", Tone.Teach)
     }
@@ -170,7 +193,8 @@ class Drill(
                     slip = Grade.Hard
                     memory.grade(key, Grade.Hard, today)
                 }
-                feedback = Feedback(result.text, Tone.Warn)
+                tries++
+                feedback = Feedback(if (hard && result.early) "That's part of the setup, but something else comes first here." else result.text, Tone.Warn)
                 mark = Mark(to, Tone.Warn)
                 fx(Fx.Wrong)
                 false
@@ -178,7 +202,8 @@ class Drill(
             is Attempt.Wrong -> {
                 mistakes++
                 miss()
-                hints = maxOf(hints, 1)
+                tries++
+                if (!hard) hints = maxOf(hints, 1) // highlights the piece to move
                 feedback = Feedback(result.text, Tone.Bad)
                 mark = Mark(to, Tone.Bad)
                 fx(Fx.Wrong)
@@ -194,15 +219,23 @@ class Drill(
         }
     }
 
-    private fun correct() {
+    private fun correct(revealed: Boolean = false) {
         val here = node
+        // A move the player was shown on request isn't an answer, so it earns nothing.
+        fun gain(recalled: Boolean) = if (revealed) null else Gain(
+            today,
+            answerXp(recalled),
+            if (recalled) Tally(recalled = 1, adjustments = if (isAdjustment(here)) 1 else 0) else Tally(),
+            practice = true,
+        )
         when {
             teaching -> {
-                memory.teach(key, today)
+                memory.teach(key, today, gain(recalled = false))
                 learned++
             }
-            slip == Grade.Clean -> memory.grade(key, Grade.Clean, today)
-            slip == Grade.Hard -> memory.grade(key, Grade.Hard, today)
+            slip == Grade.Clean -> memory.grade(key, Grade.Clean, today, gain(recalled = true))
+            slip == Grade.Hard -> memory.grade(key, Grade.Hard, today, gain(recalled = false))
+            else -> memory.earn(gain(recalled = false))
         }
         move(Ply(here.uci, here.san, here.why))
         val tone = if (here.tag == "plan") Tone.Good else Tone.Adjust
@@ -211,7 +244,7 @@ class Drill(
         arrows = emptyList()
         teaching = false
         fx(Fx.Right)
-        if (session is Session.Review) {
+        if (session is Session.Cards) {
             answered.add(nodeId)
             cleared = answered.size
             if (slip == Grade.Missed && retried.add(nodeId)) queue.addLast(nodeId)
@@ -226,13 +259,24 @@ class Drill(
     private fun finish() {
         phase = Phase.Done
         cursor = steps.size
-        if (session is Session.Line) memory.lineDone(mistakes == 0 && learned == 0 && !assisted)
+        val clean = mistakes == 0 && learned == 0 && !assisted
+        when (session) {
+            is Session.Line -> {
+                val run = setOfNotNull(
+                    Achievement.FullSetup.takeIf { opening.plan.all { it.uci in played || longCastle(it) in played } }, // either way of castling
+                    Achievement.HardLine.takeIf { clean && hard },
+                )
+                memory.lineDone(clean, Gain(today, lineXp(clean), Tally(lines = 1, cleanLines = if (clean) 1 else 0), run))
+            }
+            is Session.Review -> if (cleared > 0) memory.earn(Gain(today, cardsXp(cleared, clean)))
+            is Session.Branch -> if (cleared > 0) memory.earn(Gain(today, cardsXp(cleared, clean), Tally(branches = 1), setOfNotNull(Achievement.CleanBranch.takeIf { clean })))
+        }
         fx(Fx.Done)
     }
 
     /** After a pause for thought, Black moves. */
     suspend fun blackTurn() {
-        delay(ThinkMs)
+        delay(if (hard && session is Session.Line && steps.isNotEmpty()) HardThinkMs else ThinkMs)
         blackMoves()
     }
 
@@ -242,6 +286,8 @@ class Drill(
         entering = null
         move(Ply(reply.uci, reply.san, null))
         enter(reply.next)
+        // The reason for the last move often names the next one.
+        if (hard && session is Session.Line) feedback = Feedback("${opening.opponent.label} played ${opening.opponentMove(reply.san)}. What's your move?", Tone.Info)
         phase = Phase.Yours
     }
 
@@ -276,7 +322,7 @@ class Drill(
 
     /** First hint names Black's idea and the piece to move; the second gives the square. */
     fun hint() {
-        if (phase != Phase.Yours || hints >= 2 || teaching) return
+        if (hard || phase != Phase.Yours || hints >= 2 || teaching) return
         hints++
         assisted = true
         miss()
@@ -285,9 +331,7 @@ class Drill(
             arrows = listOf(arrow(node.uci, Tone.Teach))
             return
         }
-        val piece = when (position.board[Position.sq(node.uci, 0)].uppercaseChar()) {
-            'K' -> "king"; 'Q' -> "queen"; 'R' -> "rook"; 'B' -> "bishop"; 'N' -> "knight"; else -> "pawn"
-        }
+        val piece = pieceWord(position.board[Position.sq(node.uci, 0)])
         val nudge = "Look at your $piece on ${node.uci.take(2)}."
         val threat = node.threat
         when {
@@ -303,7 +347,17 @@ class Drill(
         feedback = feedback.copy(text = "${feedback.text} $nudge")
     }
 
-    /** On to the next due position. */
+    /** Hard mode's way out: plays the right move and explains it. It counts as missed. */
+    fun reveal() {
+        if (!canReveal) return
+        assisted = true
+        miss()
+        hints = 2 // so it's never counted as an unaided answer
+        correct(revealed = true)
+        feedback = feedback.copy(title = "The move was")
+    }
+
+    /** On to the next position. */
     fun nextCard() {
         val id = queue.removeFirstOrNull()
         if (id == null) return finish()
@@ -315,13 +369,14 @@ class Drill(
         mark = null
         arrows = emptyList()
         hints = 0
+        tries = 0
         slip = Grade.Clean
         nodeId = id
         teaching = false
         feedback = Feedback(
             path.lastOrNull()?.let { "${opening.opponent.label} played ${opening.opponentMove(it.san)}. What's your move?" } ?: "How does the ${opening.short} start?",
             Tone.Info,
-            "Review",
+            if (session is Session.Branch) session.title else "Review",
         )
         val into = path.lastOrNull()
         entering = into?.let { Reply(it.uci, it.san, 0, id) }

@@ -1,1 +1,6 @@
-New: study seven openings in one app. Pick from London, French Defense, Sicilian Dragon, Caro-Kann, King's Indian, Italian Game and Queen's Gambit Declined from the new menu. Each has engine-checked lines, traps and explanations, and its own progress. Your London progress carries over.
+New ways to test your London:
+• Blitz Survival: 7 seconds a move, and one slip ends the run.
+• Branch Drill: jump straight to the replies that change your plan.
+• Hard mode: no arrows, hints or checklist.
+• Earn XP and levels with daily quests, milestones and 14 achievements.
+• Optional Google Play Games: cloud saves and leaderboards. Everything still works offline, with no account needed.
