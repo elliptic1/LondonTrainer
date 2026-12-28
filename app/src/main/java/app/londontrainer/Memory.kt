@@ -42,6 +42,9 @@ class Memory(progress: Progress, private val device: String = LegacyDevice, rese
     val cleanLines get() = progress.cleanLines
     val blitzBest get() = progress.blitzBest
 
+    /** Nothing played in this opening yet: no positions, finished lines or Blitz streak. */
+    val untouched get() = cards.isEmpty() && lines == 0 && blitzBest == 0
+
     /** Told what each thing done on this phone changed. Merges say nothing: that news isn't from here. */
     var listener: ((before: Progress, after: Progress) -> Unit)? = null
 

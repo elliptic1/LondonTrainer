@@ -87,7 +87,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     SecondaryButton("Play a line", Modifier.fillMaxWidth()) { onLine(null) }
                 }
-                memory.cards.isEmpty() -> PrimaryButton("Play your first line", Modifier.fillMaxWidth()) { onLine(null) }
+                memory.untouched -> PrimaryButton("Play your first line", Modifier.fillMaxWidth()) { onLine(null) }
                 else -> PrimaryButton("Play a line", Modifier.fillMaxWidth()) { onLine(null) }
             }
             SectionTitle("EXTREME TRAINING")
