@@ -27,6 +27,7 @@ import kotlin.math.roundToInt
 import com.tbse.london.Course
 import com.tbse.london.Group
 import com.tbse.london.Opening
+import com.tbse.london.percentLabel
 
 @Composable
 fun Page(content: @Composable ColumnScope.() -> Unit) {
@@ -64,7 +65,7 @@ fun HomeScreen(
     val rep = course.rep
     val memory = course.memory
     val ready = remember(course, memory.cards) { memory.readiness(rep) }
-    val moves = remember(course, memory.cards) { memory.movesKnownFromStart(rep) }
+    val moves = remember(course, memory.cards) { memory.movesKnown(rep) }
     Page {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("London Trainer", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
@@ -74,7 +75,7 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             OpeningPicker(opening, offered, onPick)
             Spacer(Modifier.height(8.dp))
-            Readiness(rep.overall(ready).toFloat(), moves, memory.streakOn(today), memory.lines, memory.cleanLines, opening)
+            Readiness(rep.overall(ready), rep.overall(moves), rep.overall(rep.fullDepth), memory.streakOn(today), memory.lines, memory.cleanLines, opening)
             Spacer(Modifier.height(16.dp))
             when {
                 due > 0 -> {
@@ -86,7 +87,7 @@ fun HomeScreen(
                 else -> PrimaryButton("Play a line", Modifier.fillMaxWidth()) { onLine(null) }
             }
             if (rep.groups.isNotEmpty()) SectionTitle("PRACTICE BY VARIATION")
-            rep.groups.forEach { g -> GroupRow(g, memory.groupReadiness(rep, g.prefix, ready).toFloat()) { onLine(g) } }
+            rep.groups.forEach { g -> GroupRow(g, memory.groupMovesShare(rep, g.prefix, moves)) { onLine(g) } }
             SectionTitle("LEARN")
             LinkRow("Your progress", "What's sticking, what's coming up, and your weak spots", onProgress)
             LinkRow("Explore lines", "Browse every line with explanations, then practice one", onExplore)
@@ -97,9 +98,9 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Readiness(share: Float, moves: Double, streak: Int, lines: Int, clean: Int, opening: Opening) {
-    val swept by animateFloatAsState(share, tween(600))
-    val percent = (share * 100).roundToInt()
+private fun Readiness(share: Double, moves: Double, depth: Double, streak: Int, lines: Int, clean: Int, opening: Opening) {
+    val swept by animateFloatAsState(share.toFloat(), tween(600))
+    val percent = percentLabel(share)
     Row(
         Modifier.fillMaxWidth().background(Palette.Panel, RoundedCornerShape(12.dp)).padding(14.dp)
             .semantics(mergeDescendants = true) {},
@@ -111,18 +112,25 @@ private fun Readiness(share: Float, moves: Double, streak: Int, lines: Int, clea
                 drawArc(Palette.Raised, -90f, 360f, false, style = stroke)
                 if (swept > 0f) drawArc(Color(opening.accent), -90f, 360f * swept, false, style = stroke)
             }
-            Text("$percent%", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(percent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(14.dp))
         Column {
             Text("${opening.short} readiness", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (moves < 1) "Your chance of knowing every move in a typical line."
-                else "$percent% of typical lines known from start to finish.",
+                if (share == 0.0) "Your chance of knowing every move in a typical line."
+                else "$percent of typical lines known from start to finish.",
                 color = Palette.Muted,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
             )
+            // Readiness needs whole lines, so it barely moves at first. This grows with every move learned.
+            if (moves > 0) {
+                Spacer(Modifier.height(8.dp))
+                ThinBar((moves / depth).toFloat(), Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                Text("On average, you know the first ${"%.1f".format(moves)} of ${depth.roundToInt()} moves.", fontSize = 13.sp, lineHeight = 18.sp)
+            }
             if (streak > 0 || lines > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -140,7 +148,7 @@ private fun Readiness(share: Float, moves: Double, streak: Int, lines: Int, clea
 }
 
 @Composable
-private fun GroupRow(group: Group, share: Float, onClick: () -> Unit) {
+private fun GroupRow(group: Group, share: Double, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 9.dp, horizontal = 2.dp)
             .semantics(mergeDescendants = true) {},
@@ -150,9 +158,9 @@ private fun GroupRow(group: Group, share: Float, onClick: () -> Unit) {
                 Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(group.blurb, color = Palette.Muted, fontSize = 13.sp)
             }
-            Text("${(share * 100).roundToInt()}%", color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("${percentLabel(share)} of moves", color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
-        ThinBar(share, Modifier.fillMaxWidth())
+        ThinBar(share.toFloat(), Modifier.fillMaxWidth())
     }
 }

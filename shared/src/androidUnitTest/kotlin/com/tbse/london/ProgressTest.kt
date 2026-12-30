@@ -64,4 +64,14 @@ class ProgressTest {
         assertEquals("… 2.Bf4 Nf6 3.e3", moveText(plies, 3))
         assertEquals("", moveText(emptyList()))
     }
+
+    @Test fun oneLearnedLineShowsWithoutRaisingReadiness() {
+        val line = generateSequence(0) { id -> rep.nodes[id].replies.maxByOrNull { it.weight }?.next }.toList()
+        val memory = Memory()
+        line.forEach { memory.teach(rep.keys[it], 100) }
+        assertEquals(0.0, memory.movesKnownFromStart(rep), 1e-9)
+        line.forEach { memory.grade(rep.keys[it], Grade.Clean, 100) }
+        assertEquals("<1%", percentLabel(memory.readiness(rep)[0]))
+        rep.groups.forEach { assertTrue(it.name, memory.groupMovesShare(rep, it.prefix) >= 0.05) }
+    }
 }

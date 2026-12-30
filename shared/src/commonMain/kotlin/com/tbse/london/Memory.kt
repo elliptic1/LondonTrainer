@@ -112,7 +112,30 @@ class Memory(
         return if (id == Repertoire.Before) rep.overall(ready) else ready[id]
     }
 
-    fun movesKnownFromStart(rep: Repertoire) = rep.overall(movesKnown(rep.nodes) { (cards[rep.keys[it]]?.box ?: 0) >= 1 })
+    /** Average moves of a line played from memory from each node on, up to the first gap. */
+    fun movesKnown(rep: Repertoire) = movesKnown(rep.nodes) { (cards[rep.keys[it]]?.box ?: 0) >= 1 }
+
+    fun movesKnownFromStart(rep: Repertoire) = rep.overall(movesKnown(rep))
+
+    /**
+     * The part of a variation's moves known from the first move to the first gap, averaged over its lines.
+     * Unlike [groupReadiness], a line learned halfway counts for half.
+     */
+    fun groupMovesShare(rep: Repertoire, prefix: List<String>, moves: DoubleArray = movesKnown(rep)): Double {
+        var id = rep.start
+        var before = 0
+        var gap = -1
+        for (move in prefix) {
+            if (id != Repertoire.Before) {
+                if (gap < 0 && (cards[rep.keys[id]]?.box ?: 0) < 1) gap = before
+                before++
+            }
+            id = rep.repliesAt(id).first { it.uci == move }.next
+        }
+        fun from(values: DoubleArray) = if (id == Repertoire.Before) rep.overall(values) else values[id]
+        val all = before + from(rep.fullDepth)
+        return if (all == 0.0) 0.0 else (if (gap >= 0) gap.toDouble() else before + from(moves)) / all
+    }
 
     fun serialize() = serializeCards(cards)
 

@@ -53,6 +53,7 @@ struct StudyRow: View {
     let title: String
     let detail: String
     var trailing: String?
+    var progress: Double?
     let action: () -> Void
 
     var body: some View {
@@ -61,6 +62,7 @@ struct StudyRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.headline).foregroundStyle(.primary)
                     Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    if let progress { ProgressView(value: min(progress, 1)).tint(Palette.green) }
                 }
                 Spacer()
                 Text(trailing ?? "").foregroundStyle(.secondary)
@@ -85,6 +87,9 @@ struct HomeScreen: View {
         let rep = course.rep
         let ready = memory.readiness(rep: rep)
         let progress = rep.overall(values: ready)
+        let known = memory.movesKnown(rep: rep)
+        let moves = rep.overall(values: known)
+        let depth = rep.overall(values: rep.fullDepth)
         PageContent {
             OpeningPicker(model: model)
             HStack(spacing: 16) {
@@ -93,13 +98,19 @@ struct HomeScreen: View {
                     Circle().trim(from: 0, to: progress)
                         .stroke(Palette.green, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    Text(progress.formatted(.percent.precision(.fractionLength(0)))).font(.headline)
+                    Text(ExplorerKt.percentLabel(share: progress)).font(.headline)
                 }
                 .frame(width: 70, height: 70)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(opening.short_) readiness").font(.headline)
                     Text(opening.summary).font(.subheadline).foregroundStyle(.secondary)
-                    Text("\(memory.movesKnownFromStart(rep: rep).formatted(.number.precision(.fractionLength(1)))) moves from memory · \(model.player.state.streakOn(today: model.today)) day streak")
+                    // Readiness needs whole lines, so it barely moves at first. This grows with every move learned.
+                    if moves > 0 {
+                        ProgressView(value: min(moves / depth, 1)).tint(Palette.green)
+                        Text("On average, you know the first \(moves.formatted(.number.precision(.fractionLength(1)))) of \(depth.formatted(.number.precision(.fractionLength(0)))) moves.")
+                            .font(.subheadline)
+                    }
+                    Text("\(model.player.state.streakOn(today: model.today)) day streak")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -145,8 +156,8 @@ struct HomeScreen: View {
 
             if !rep.groups.isEmpty { SectionHeading(title: "Practice by variation") }
             ForEach(rep.groups, id: \.name) { group in
-                let known = memory.groupReadiness(rep: rep, prefix: group.prefix, ready: ready)
-                StudyRow(title: group.name, detail: group.blurb, trailing: known.formatted(.percent.precision(.fractionLength(0)))) {
+                let share = memory.groupMovesShare(rep: rep, prefix: group.prefix, moves: known)
+                StudyRow(title: group.name, detail: group.blurb, trailing: "\(ExplorerKt.percentLabel(share: share)) of moves", progress: share) {
                     model.start(SessionLine(title: group.name, prefix: group.prefix))
                 }
             }
@@ -237,7 +248,7 @@ struct ExplorerScreen: View {
                                 Text(ExplorerKt.replyLabel(plies: plies, atNode: node != nil, reply: branch.reply)).bold()
                                 Text("\(ExplorerKt.percentLabel(share: branch.share)) of replies")
                                 Spacer()
-                                Text("\(chance.formatted(.percent.precision(.fractionLength(0)))) known")
+                                Text("\(ExplorerKt.percentLabel(share: chance)) known")
                             }
                             ProgressView(value: chance)
                         }
