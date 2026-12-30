@@ -307,7 +307,9 @@ final class DrillModel {
             drill.timeout()
             deadline = nil
         case .black:
-            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            // A cancelled sleep (the view re-attaching on appear) must not leave Black "thinking" forever.
+            try? await Task.sleep(for: .milliseconds(450))
+            guard drill.phase == .black else { return }
             drill.blackMoves()
         case .punish:
             // Shared owns both the temporary refutation and the restoration of the original board.

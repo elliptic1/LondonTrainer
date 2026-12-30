@@ -11,6 +11,11 @@
     <key>uploadSymbols</key>
     <true/>
     <key>signingStyle</key>
-    <string>automatic</string>
+    <string>manual</string>
+    <key>provisioningProfiles</key>
+    <dict>
+        <key>com.tbse.london</key>
+        <string>7fc01385-7b6c-48df-9445-906b5b2278f0</string>
+    </dict>
 </dict>
 </plist>

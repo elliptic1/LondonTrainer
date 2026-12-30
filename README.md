@@ -38,5 +38,7 @@ For build instructions, data provenance, and learning rules, see [the developmen
 ## Publishing
 
 See [Google Play publishing](docs/publishing.md) for credential setup, internal
-testing uploads, tester access, store assets, and promotion to other tracks.
+testing uploads, tester access, store assets, and promotion to other tracks,
+and [App Store publishing](docs/ios-publishing.md) for the iOS archive, upload
+and App Store Connect setup.
 Pushes to `develop` publish to Play internal testing; see [the CI setup](docs/CI.md).
