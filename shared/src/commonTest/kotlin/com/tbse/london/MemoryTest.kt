@@ -147,4 +147,16 @@ class MemoryTest {
         )
         assertEquals(listOf(1, 0), memory.dueIds(rep, 100))
     }
+
+    @Test fun aHalfLearnedVariationCountsForHalf() {
+        val rep = tiny()
+        fun share(vararg ids: Int) = Memory(ids.associate { rep.keys[it] to Card(1, 0) }).groupMovesShare(rep, listOf("d7d5"))
+        assertEquals(0.0, share(), 1e-9)
+        assertEquals(0.5, share(0), 1e-9)
+        assertEquals(1.0, share(0, 1), 1e-9)
+        // Past a gap nothing counts, and neither does another variation or a move only copied from an arrow.
+        assertEquals(0.0, share(1), 1e-9)
+        assertEquals(0.5, share(0, 2), 1e-9)
+        assertEquals(0.0, Memory(mapOf(rep.keys[0] to Card(0, 0))).groupMovesShare(rep, listOf("d7d5")), 1e-9)
+    }
 }

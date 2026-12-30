@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import com.tbse.london.Arrow
 import com.tbse.london.Card
 import com.tbse.london.Course
@@ -112,7 +111,7 @@ fun ExplorerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 72.dp).padding(end = 8.dp))
                         Text("${percentLabel(b.share)} of training replies", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text("${(ready[b.reply.next] * 100).roundToInt()}% known", color = Palette.Muted, fontSize = 13.sp)
+                        Text("${percentLabel(ready[b.reply.next])} known", color = Palette.Muted, fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(6.dp))
                     ThinBar(ready[b.reply.next].toFloat(), Modifier.fillMaxWidth())
